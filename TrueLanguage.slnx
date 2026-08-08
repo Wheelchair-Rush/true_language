@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="TrueLanguage.csproj" />
+  <Project Path="TrueLanguage_Game.csproj" />
+</Solution>

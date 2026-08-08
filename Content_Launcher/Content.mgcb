@@ -1,0 +1,18 @@
+
+#----------------------------- Global Properties ----------------------------#
+
+/outputDir:bin/$(Platform)
+/intermediateDir:obj/$(Platform)
+/platform:DesktopGL
+/config:
+/profile:Reach
+/compress:False
+
+#-------------------------------- References --------------------------------#
+
+
+#---------------------------------- Content ---------------------------------#
+
+# 说明：menu_bg.png 素材保留在目录中供参考。
+# 因 TextureImporter(FreeImage) 无法处理含中文的源路径，且启动器代码从不加载 Content 资源，
+# 故不注册任何 build 项（空清单构建成功即可，不影响运行）。

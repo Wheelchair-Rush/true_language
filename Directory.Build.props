@@ -1,0 +1,13 @@
+<Project>
+  <ItemGroup>
+    <Folder Include="Game_Core\Z_zhengzhi\" />
+    <Folder Include="Game_Core\Z_junshi\" />
+    <Folder Include="Game_Core\Z_hudon\" />
+    <Folder Include="General\png\" />
+    <Folder Include="General\svg\" />
+    <Folder Include="LLM\" />
+    <Folder Include="mods\" />
+    <Folder Include="tool\" />
+    <Folder Include="temporary\" />
+  </ItemGroup>
+</Project>

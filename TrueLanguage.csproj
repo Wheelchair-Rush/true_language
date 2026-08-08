@@ -1,0 +1,50 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <AssemblyName>TrueLanguage_Launcher</AssemblyName>
+    <RootNamespace>TrueLanguage</RootNamespace>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <RollForward>Major</RollForward>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <TieredCompilation>false</TieredCompilation>
+    <!-- 禁止自动发现所有 .mgcb，仅构建显式引用的 Content.mgcb（两个项目互相独立） -->
+    <EnableMGCBItems>false</EnableMGCBItems>
+    <!-- mgcb 工具未安装到 .store（dotnet tool restore 失败），直接使用本地 NuGet 缓存中的 mgcb.dll（必须无条件赋值，props 已先设默认值 mgcb） -->
+    <MGCBCommand>$(NuGetPackageRoot)dotnet-mgcb\3.8.5\tools\net8.0\any\mgcb.dll</MGCBCommand>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Game_Core\**" />
+    <Compile Remove="General\**" />
+    <Compile Remove="Language\**" />
+    <Compile Remove="temporary\**" />
+    <Compile Remove="Game_Game1.cs" />
+    <Compile Remove="Program_Game.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="Icon.ico" />
+    <None Remove="Icon.bmp" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Icon.ico">
+      <LogicalName>Icon.ico</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Icon.bmp">
+      <LogicalName>Icon.bmp</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <MonoGameContentReference Include="Content_Launcher\Content.mgcb" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
+    <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.*" />
+    <PackageReference Include="SkiaSharp" Version="3.*" />
+    <PackageReference Include="SkiaSharp.Svg" Version="1.60.0" />
+    <PackageReference Include="Svg" Version="3.4.8" />
+  </ItemGroup>
+</Project>

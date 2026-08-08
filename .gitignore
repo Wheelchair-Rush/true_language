@@ -1,0 +1,23 @@
+# Compiled output
+bin/
+obj/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+
+# MonoGame
+*.mgcb.bak
+
+# Temporary files
+*.tmp
+*.Backup.tmp
+
+# Shortcuts
+*.lnk
+
+# NuGet
+*.nupkg
+*.snupkg
