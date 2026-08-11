@@ -20,11 +20,15 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Game1.cs" />
+    <Compile Remove="Game_core\GalaxyMapScene.cs" />
     <Compile Remove="Program.cs" />
+    <Compile Remove="Game_core\Z_ditu_map\Z_shengcheng.cs" />
     <Compile Remove="Launcher_Core\**" />
     <Compile Remove="Game_Game1.cs" />
     <!-- 排除旧共享 obj 目录残留，防止 AssemblyInfo 特性重复（CS0579） -->
     <Compile Remove="obj\Debug\**" />
+    <EmbeddedResource Remove="Game_core\Z_hudon\**" />
+    <None Remove="Game_core\Z_hudon\**" />
   </ItemGroup>
   <ItemGroup>
     <None Remove="Icon.ico" />
@@ -42,6 +46,9 @@
     <MonoGameContentReference Include="Content_Game\Content.mgcb" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Game_Core\Z_ditu_map\Z_shengcheng.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
     <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.*" />
     <PackageReference Include="SkiaSharp" Version="3.*" />
@@ -52,5 +59,12 @@
     <None Update="General/svg/**/*.*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Game_Core\Z_ditu_map\1_xingxi_effect\" />
+    <Folder Include="Game_Core\Z_ditu_map\1_xingxi\" />
+    <Folder Include="Game_Core\Z_ditu_map\2_tiantixiton_effect\" />
+    <Folder Include="Game_Core\Z_ditu_map\2_tiantixiton\" />
+    <Folder Include="Game_Core\Z_core\" />
   </ItemGroup>
 </Project>

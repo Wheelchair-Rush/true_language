@@ -12,6 +12,7 @@ namespace TrueLanguage.Menu
     /// 布局：右下“继续”，左下“返回”（带二次确认）
     /// </summary>
     public class SubMenuScene
+
     {
         // 核心引用
         private Game _game;
@@ -34,6 +35,8 @@ namespace TrueLanguage.Menu
 
         // 返回回调（用于通知主菜单切回）
         private Action _onBack;
+        // 继续回调（用于通知主菜单切换到星系地图）
+        private Action _onContinue;
 
         // 标题文字（随便写一个，占位）
         private const string TitleText = "— 国家创建 —";
@@ -41,11 +44,13 @@ namespace TrueLanguage.Menu
         /// <summary>
         /// 构造函数：传入主游戏和显卡设备
         /// </summary>
-        public SubMenuScene(Game game, GraphicsDevice graphicsDevice, Action onBack = null)
+        /// <param name="onContinue">继续按钮回调（可选）</param>
+        public SubMenuScene(Game game, GraphicsDevice graphicsDevice, Action onBack = null, Action onContinue = null)
         {
             _game = game;
             _graphics = graphicsDevice;
             _onBack = onBack;
+            _onContinue = onContinue;
 
             // 初始化画笔和字体（和主菜单用的一样）
             _spriteBatch = new SpriteBatch(graphicsDevice);
@@ -135,16 +140,9 @@ namespace TrueLanguage.Menu
         /// </summary>
         private void OnContinueClicked()
         {
-            // 这里写你真正想做的事，比如：
-            // 1. 关闭这个子菜单，回到游戏
-            // 2. 或者保存当前设置
-            // 因为是演示，我们只改一下窗口标题让你看到效果
-            _game.Window.Title = "已点击“继续”";
-
-            // 如果你想让这个子菜单消失，你可以通知主游戏切换场景：
-            // 假设主游戏里有一个 public Scene CurrentScene 属性
-            // 你可以写： ((MainGame)_game).CurrentScene = 之前的游戏场景;
             System.Diagnostics.Debug.WriteLine("继续按钮被点击");
+            // 通知主菜单切换到星系地图场景
+            _onContinue?.Invoke();
         }
 
         /// <summary>

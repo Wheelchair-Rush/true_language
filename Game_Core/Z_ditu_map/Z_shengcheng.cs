@@ -13,7 +13,7 @@ namespace Project1.Map
     /// 支持拖拽旋转/平移、滚轮缩放、点击天体进入天体系统、
     /// 顶部资源栏显示国名/行星/宜居/年贸易/国库数据
     /// </summary>
-    public class GalaxyMapScene : IDisposable
+    public class Z_shengcheng : IDisposable
     {
         // ===== 基础引用 =====
         private GraphicsDeviceManager _graphics;
@@ -191,7 +191,7 @@ namespace Project1.Map
         /// <param name="graphics">图形设备管理器</param>
         /// <param name="game">所属游戏实例</param>
         /// <param name="rings">星系地图圈数（限制 1~182 圈）</param>
-        public GalaxyMapScene(GraphicsDeviceManager graphics, Game game, int rings)
+        public Z_shengcheng(GraphicsDeviceManager graphics, Game game, int rings)
         {
             _graphics = graphics;
             _game = game;

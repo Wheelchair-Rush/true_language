@@ -1,5 +1,9 @@
 ﻿using TrueLanguage.General;
 using TrueLanguage.Menu;
+using TrueLanguage.Core;
+using TrueLanguage.Map;
+using TrueLanguage.Map.Data;
+using TrueLanguage.Map.Tiantixiton;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -30,9 +34,12 @@ namespace TrueLanguage.MainMenu
         private int _selectedResolutionIndex;
 
         // 场景状态
-        private enum SceneState { MainMenu, Chuajian }
+        private enum SceneState { MainMenu, Chuajian, GalaxyMap, CelestialSystem }
         private SceneState _currentScene = SceneState.MainMenu;
         private SubMenuScene _chuajianScene;
+        private GalaxyMapScene _galaxyMapScene;
+        private CelestialSystemScene _celestialSystemScene;
+        private CelestialBodyType _lastEnteredBodyType;
 
         // 退出按钮状态
         private enum ExitButtonState { Normal, Confirm }
@@ -129,6 +136,22 @@ namespace TrueLanguage.MainMenu
 
         protected override void Update(GameTime gameTime)
         {
+            // 如果已进入星系地图场景，交给 GalaxyMapScene 处理
+            if (_currentScene == SceneState.GalaxyMap)
+            {
+                _galaxyMapScene?.Update(gameTime);
+                base.Update(gameTime);
+                return;
+            }
+
+            // 如果已进入天体系统场景，交给 CelestialSystemScene 处理
+            if (_currentScene == SceneState.CelestialSystem)
+            {
+                _celestialSystemScene?.Update(gameTime);
+                base.Update(gameTime);
+                return;
+            }
+
             // 如果已进入创建场景，交给 SubMenuScene 处理
             if (_currentScene == SceneState.Chuajian)
             {
@@ -214,10 +237,63 @@ namespace TrueLanguage.MainMenu
                 {
                     _currentScene = SceneState.MainMenu;
                     Window.Title = "TrueLanguage 主菜单";
+                }, () =>
+                {
+                    OnEnterGalaxyMap();
                 });
             }
             _currentScene = SceneState.Chuajian;
             Window.Title = "创建界面";
+        }
+
+        private void OnEnterGalaxyMap()
+        {
+            if (_galaxyMapScene == null)
+            {
+                _galaxyMapScene = new GalaxyMapScene(_graphics, 10);
+                _galaxyMapScene.Initialize();
+                _galaxyMapScene.LoadContent(GraphicsDevice);
+                _galaxyMapScene.OnBack = () =>
+                {
+                    _galaxyMapScene?.Dispose();
+                    _galaxyMapScene = null;
+                    _currentScene = SceneState.MainMenu;
+                    Window.Title = "TrueLanguage 主菜单";
+                };
+                _galaxyMapScene.OnEnterCelestialSystem = (hexData) =>
+                {
+                    OnEnterCelestialSystem(hexData?.MainBody ?? CelestialBodyType.YellowStar);
+                };
+            }
+            else
+            {
+                // 从其他场景返回时重置防抖计时器
+                _galaxyMapScene.ResetForReentry();
+            }
+            _currentScene = SceneState.GalaxyMap;
+            Window.Title = "星系地图";
+        }
+
+        private void OnEnterCelestialSystem(CelestialBodyType mainBodyType)
+        {
+            _lastEnteredBodyType = mainBodyType;
+            _currentScene = SceneState.MainMenu;
+
+            _celestialSystemScene = new CelestialSystemScene(_graphics, mainBodyType);
+            _celestialSystemScene.Initialize();
+            _celestialSystemScene.LoadContent(GraphicsDevice);
+            _celestialSystemScene.OnBack = () =>
+            {
+                _celestialSystemScene?.Dispose();
+                _celestialSystemScene = null;
+                // 返回星系地图，重置防抖计时器
+                _galaxyMapScene?.ResetForReentry();
+                _currentScene = SceneState.GalaxyMap;
+                Window.Title = "星系地图";
+            };
+
+            _currentScene = SceneState.CelestialSystem;
+            Window.Title = "天体系统";
         }
 
         private void OnLoadGame()
@@ -240,6 +316,22 @@ namespace TrueLanguage.MainMenu
 
         protected override void Draw(GameTime gameTime)
         {
+            // 如果已进入星系地图场景，交给 GalaxyMapScene 绘制
+            if (_currentScene == SceneState.GalaxyMap)
+            {
+                _galaxyMapScene?.Draw(gameTime, GraphicsDevice);
+                base.Draw(gameTime);
+                return;
+            }
+
+            // 如果已进入天体系统场景，交给 CelestialSystemScene 绘制
+            if (_currentScene == SceneState.CelestialSystem)
+            {
+                _celestialSystemScene?.Draw(gameTime, GraphicsDevice);
+                base.Draw(gameTime);
+                return;
+            }
+
             // 如果已进入创建场景，交给 SubMenuScene 绘制
             if (_currentScene == SceneState.Chuajian)
             {
