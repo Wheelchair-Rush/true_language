@@ -18,7 +18,7 @@
     <ApplicationIcon>Icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Game_Core\**" />
+    <Compile Remove="game_core\**" />
     <Compile Remove="General\**" />
     <Compile Remove="Language\**" />
     <Compile Remove="temporary\**" />

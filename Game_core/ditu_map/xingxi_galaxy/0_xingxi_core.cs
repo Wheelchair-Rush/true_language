@@ -1,9 +1,62 @@
+﻿// xingxi 星系核心代码（六边形数据/网格/颜色）
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
 namespace TrueLanguage.Map.Data
 {
+    // ==== 星系数据 ====
+    /// <summary>
+    /// 六边形地块数据（一个恒星系/空域）
+    /// </summary>
+    public class HexData
+    {
+        public int Q;
+        public int R;
+        public Vector3 Center;
+        public List<CelestialBodyType> Bodies = new List<CelestialBodyType>();
+        public CelestialSystemType SystemType;
+        public List<PlanetData> Planets = new List<PlanetData>();
+
+        /// <summary>
+        /// 主天体（Bodies 中的第一个）
+        /// </summary>
+        public CelestialBodyType MainBody
+        {
+            get { return Bodies.Count > 0 ? Bodies[0] : CelestialBodyType.None; }
+        }
+    }
+
+    /// <summary>
+    /// 行星数据（用于恒星系内部渲染）
+    /// </summary>
+    public class PlanetData
+    {
+        public string Name;
+        public float OrbitRadiusSAU;
+        public float OrbitAngle;
+        public float OrbitSpeed;
+        public float Radius;
+        public bool IsHabitable;
+        public Color Color;
+        public List<MoonData> Moons = new List<MoonData>();
+    }
+
+    /// <summary>
+    /// 卫星数据
+    /// </summary>
+    public class MoonData
+    {
+        public string Name;
+        public float OrbitRadiusSAU;
+        public float OrbitAngle;
+        public float OrbitSpeed;
+        public float Radius;
+        public bool IsHabitable;
+        public Color Color;
+    }
+
+    // ==== 星系网格 ====
     /// <summary>
     /// 六边形网格管理器
     /// 负责网格数据生成、天体生成、坐标转换
@@ -80,7 +133,8 @@ namespace TrueLanguage.Map.Data
                     continue;
                 }
 
-                // 按距离递减概率生成天体
+                // 默认每个地块都有天体系统（不再有空域）
+                // 按距离递减概率生成天体，概率总和覆盖 100%，剩余情况兜底为岩质行星
                 double chance = random.NextDouble();
                 double starChance = 0.30 * (1.0 - 0.75 * dist / (double)_rings) + 0.02;
 
@@ -101,16 +155,12 @@ namespace TrueLanguage.Map.Data
                     hex.Bodies.Add(random.Next(2) == 0 ? CelestialBodyType.BlackHoleOrange : CelestialBodyType.BlackHoleWhite);
                     hex.SystemType = CelestialSystemType.Single;
                 }
-                else if (chance < starChance + 0.06 + 0.10)
-                {
-                    // 岩质行星（无恒星系，单独天体）
-                    hex.Bodies.Add(CelestialBodyType.Earth);
-                    hex.SystemType = CelestialSystemType.Single;
-                }
                 else
                 {
-                    // 空域
+                    // 兜底：岩质行星，保证每个地块都有天体系统（去掉空域）
+                    hex.Bodies.Add(CelestialBodyType.Earth);
                     hex.SystemType = CelestialSystemType.Single;
+                    hex.Planets = GeneratePlanetsForHex(random);
                 }
             }
         }
@@ -146,8 +196,9 @@ namespace TrueLanguage.Map.Data
                     Name = $"行星{i + 1}",
                     OrbitRadiusSAU = 0.5f + i * 0.9f + (float)random.NextDouble() * 0.4f,
                     OrbitAngle = (float)(random.NextDouble() * Math.PI * 2),
-                    OrbitSpeed = 0.2f + (float)random.NextDouble() * 0.8f,
-                    Radius = 0.3f + (float)random.NextDouble() * 0.9f,
+                    // 轨道速度遵循统一减速机制：第一轨道基准速度，后续每轨道衰减 20%
+                    // 语义与天体系统 CelestialConstants.GetOrbitSpeed(index) 一致（外轨道更慢）
+                    OrbitSpeed = 1.6f * MathF.Pow(0.8f, i),
                     IsHabitable = random.Next(100) < 25,
                     Color = PickPlanetColor(random),
                 };
@@ -238,6 +289,59 @@ namespace TrueLanguage.Map.Data
             else if (rDiff > sDiff) r = -q - s;
             HexGrid.TryGetValue((q, r), out var hex);
             return hex;
+        }
+    }
+
+    // ==== 天体颜色 ====
+    /// <summary>
+    /// 天体颜色与标签映射表
+    /// </summary>
+    public static class CelestialColors
+    {
+        public static readonly Dictionary<CelestialBodyType, Color> Colors = new Dictionary<CelestialBodyType, Color>
+        {
+            { CelestialBodyType.RedStar, new Color(255, 120, 100) },
+            { CelestialBodyType.YellowStar, new Color(255, 230, 120) },
+            { CelestialBodyType.BlueStar, new Color(130, 170, 255) },
+            { CelestialBodyType.WhiteStar, new Color(240, 240, 255) },
+            { CelestialBodyType.RedGiant, new Color(255, 90, 70) },
+            { CelestialBodyType.BlueGiant, new Color(110, 140, 255) },
+            { CelestialBodyType.BrownDwarf, new Color(160, 110, 60) },
+            { CelestialBodyType.WhiteDwarf, new Color(220, 225, 255) },
+            { CelestialBodyType.NeutronStar, new Color(180, 255, 255) },
+            { CelestialBodyType.Pulsar, new Color(255, 140, 255) },
+            { CelestialBodyType.StrangeStar, new Color(160, 255, 160) },
+            { CelestialBodyType.BlackHoleOrange, new Color(255, 150, 60) },
+            { CelestialBodyType.BlackHoleWhite, new Color(210, 210, 255) },
+            { CelestialBodyType.Earth, new Color(80, 150, 255) },
+        };
+
+        public static readonly Dictionary<CelestialBodyType, string> Labels = new Dictionary<CelestialBodyType, string>
+        {
+            { CelestialBodyType.RedStar, "红矮星" },
+            { CelestialBodyType.YellowStar, "黄矮星" },
+            { CelestialBodyType.BlueStar, "蓝巨星" },
+            { CelestialBodyType.WhiteStar, "白星" },
+            { CelestialBodyType.RedGiant, "红巨星" },
+            { CelestialBodyType.BlueGiant, "蓝巨星" },
+            { CelestialBodyType.BrownDwarf, "褐矮星" },
+            { CelestialBodyType.WhiteDwarf, "白矮星" },
+            { CelestialBodyType.NeutronStar, "中子星" },
+            { CelestialBodyType.Pulsar, "脉冲星" },
+            { CelestialBodyType.StrangeStar, "奇异星" },
+            { CelestialBodyType.BlackHoleOrange, "黑洞" },
+            { CelestialBodyType.BlackHoleWhite, "白洞" },
+            { CelestialBodyType.Earth, "地球" },
+        };
+
+        public static Color GetColor(CelestialBodyType type)
+        {
+            return Colors.TryGetValue(type, out var c) ? c : Color.White;
+        }
+
+        public static string GetLabel(CelestialBodyType type)
+        {
+            return Labels.TryGetValue(type, out var label) ? label : type.ToString();
         }
     }
 }

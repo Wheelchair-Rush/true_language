@@ -1,3 +1,4 @@
+// E_tianti 天体效果（天体渲染）
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -22,6 +23,7 @@ namespace TrueLanguage.Map.Tiantixiton.Effect
         private Dictionary<int, VertexBuffer> _orbitBuffers = new Dictionary<int, VertexBuffer>();
         private Dictionary<int, int> _orbitPrimitiveCounts = new Dictionary<int, int>();
         private RasterizerState _rasterState;
+        private DepthStencilState _depthState;
 
         public float CurrentScale { get; set; } = 1.0f;
         private bool _disposed;
@@ -42,6 +44,8 @@ namespace TrueLanguage.Map.Tiantixiton.Effect
                 FogEnabled = false,
             };
             _rasterState = new RasterizerState { CullMode = CullMode.None };
+            // 启用深度缓冲，实现球体正确的前后遮挡
+            _depthState = new DepthStencilState { DepthBufferEnable = true, DepthBufferWriteEnable = true };
         }
 
         public void BuildSphereMesh()
@@ -137,6 +141,7 @@ namespace TrueLanguage.Map.Tiantixiton.Effect
             Effect.View = Effect.View;
             Effect.Projection = Effect.Projection;
             device.RasterizerState = _rasterState;
+            device.DepthStencilState = _depthState;
             foreach (var pass in Effect.CurrentTechnique.Passes)
             {
                 pass.Apply();

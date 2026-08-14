@@ -1,3 +1,4 @@
+﻿// xingxi 星系互动
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -23,7 +24,16 @@ namespace TrueLanguage.Map.Hudon
         public Matrix ProjectionMatrix { get; private set; }
 
         // ===== 边界限制 =====
-        private float _maxRadius;                 // 地图最大半径（焦点允许的范围）
+        /// <summary>
+        /// 焦点移动边界半径（地图/天体系统允许的最大范围，未设置时默认为 0 会锁死平移）
+        /// </summary>
+        public float MaxRadius { get; set; }
+
+        // ===== 滚轮占用标志（供时间速率 UI 等组件声明占用滚轮，避免滚轮冲突） =====
+        /// <summary>
+        /// 标记滚轮当前是否被其他互动组件（如时间速率切换）占用。占用时相机不响应滚轮缩放。
+        /// </summary>
+        public static bool ScrollWheelBlocked { get; set; }
 
         // ===== 鼠标交互状态 =====
         private int _lastScrollWheelValue;
@@ -68,8 +78,8 @@ namespace TrueLanguage.Map.Hudon
         public void Initialize(int rings, float hexSize)
         {
             CameraTarget = Vector3.Zero;
-            _maxRadius = rings * hexSize * 2.2f;
-            CameraDistance = _maxRadius + 20f;
+            MaxRadius = rings * hexSize * 2.2f;
+            CameraDistance = MaxRadius + 20f;
             OrbitAngle = 0f;
             TiltAngle = 0.45f;
             _lastScrollWheelValue = Mouse.GetState().ScrollWheelValue;
@@ -167,9 +177,13 @@ namespace TrueLanguage.Map.Hudon
             int scrollDelta = mouse.ScrollWheelValue - _lastScrollWheelValue;
             if (scrollDelta != 0)
             {
-                float zoomFactor = ZoomSpeedBase * CameraDistance;
-                float delta = -scrollDelta * zoomFactor;
-                CameraDistance = MathHelper.Clamp(CameraDistance + delta, MinDistance, MaxDistance);
+                // 滚轮被时间速率 UI 等组件占用时不缩放相机（避免滚轮同时改流速和视野）
+                if (!ScrollWheelBlocked)
+                {
+                    float zoomFactor = ZoomSpeedBase * CameraDistance;
+                    float delta = -scrollDelta * zoomFactor;
+                    CameraDistance = MathHelper.Clamp(CameraDistance + delta, MinDistance, MaxDistance);
+                }
                 _lastScrollWheelValue = mouse.ScrollWheelValue;
             }
 
@@ -306,8 +320,8 @@ namespace TrueLanguage.Map.Hudon
         private void ClampTargetToBounds()
         {
             float dist = CameraTarget.Length();
-            if (dist > _maxRadius)
-                CameraTarget = Vector3.Normalize(CameraTarget) * _maxRadius;
+            if (dist > MaxRadius)
+                CameraTarget = Vector3.Normalize(CameraTarget) * MaxRadius;
         }
 
         /// <summary>

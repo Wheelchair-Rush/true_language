@@ -1,3 +1,4 @@
+﻿// ditu_map 地图场景
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -31,6 +32,7 @@ namespace TrueLanguage.Map
         private CelestialRenderer _celestialRenderer;
         private BasicEffect _effect;
         private RasterizerState _rasterState;
+        private DepthStencilState _depthState;
 
         // ===== 相机控制器 =====
         private GalaxyCameraController _cameraController;
@@ -102,6 +104,8 @@ namespace TrueLanguage.Map
                 CullMode = CullMode.None,
                 FillMode = Microsoft.Xna.Framework.Graphics.FillMode.Solid,
             };
+            // 启用深度缓冲，实现天体球体正确的前后遮挡
+            _depthState = new DepthStencilState { DepthBufferEnable = true, DepthBufferWriteEnable = true };
 
             // 数据层：生成地图
             _hexGridManager = new HexGridManager(_rings);
@@ -214,7 +218,8 @@ namespace TrueLanguage.Map
         /// </summary>
         public void Draw(GameTime gameTime, GraphicsDevice device)
         {
-            device.Clear(new Microsoft.Xna.Framework.Color(6, 10, 24));
+            device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, new Microsoft.Xna.Framework.Color(6, 10, 24), 1.0f, 0);
+            device.DepthStencilState = _depthState;
             device.RasterizerState = _rasterState;
 
             _effect.View = _cameraController.ViewMatrix;

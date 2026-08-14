@@ -1,8 +1,10 @@
-﻿using TrueLanguage.General;
+// zhucaidan 主菜单
+using TrueLanguage.General;
 using TrueLanguage.Menu;
 using TrueLanguage.Core;
 using TrueLanguage.Map;
 using TrueLanguage.Map.Data;
+using TrueLanguage.Map.Hudon;
 using TrueLanguage.Map.Tiantixiton;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -22,6 +24,11 @@ namespace TrueLanguage.MainMenu
         private SkiaFontRenderer _fontRenderer;
         private Texture2D _whiteTexture;
 
+        // ---- SDL2 API（窗口最小化） ----
+        private const string SDL2Lib = "SDL2.dll";
+        [System.Runtime.InteropServices.DllImport(SDL2Lib, CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
+        private static extern void SDL_MinimizeWindow(IntPtr window);
+
         // 按钮区域
         private Rectangle _newGameRect;
         private Rectangle _loadRect;
@@ -34,12 +41,19 @@ namespace TrueLanguage.MainMenu
         private int _selectedResolutionIndex;
 
         // 场景状态
-        private enum SceneState { MainMenu, Chuajian, GalaxyMap, CelestialSystem }
+        private Rectangle _campaignRect;      // 剧本战役按钮（新的游戏上方）
+        private enum SceneState { MainMenu, Chuajian, GalaxyMap, CelestialSystem, Pause }
+        private SceneState _sceneBeforePause = SceneState.MainMenu; // 记录进入暂停前的场景，用于「返回继续游戏」
+        // 暂停菜单（游戏内按 ESC 弹出）
+        private TrueLanguage.Map.Hudon.PauseMenuScene _pauseMenuScene;
         private SceneState _currentScene = SceneState.MainMenu;
         private SubMenuScene _chuajianScene;
         private GalaxyMapScene _galaxyMapScene;
         private CelestialSystemScene _celestialSystemScene;
         private CelestialBodyType _lastEnteredBodyType;
+        private TimeSystem _timeSystem;
+        // 互动核心：统一调度时间 HUD 等互动组件
+        private InteractionCore _interactionCore;
 
         // 退出按钮状态
         private enum ExitButtonState { Normal, Confirm }
@@ -49,6 +63,9 @@ namespace TrueLanguage.MainMenu
         private MouseState _currentMouse;
         private MouseState _previousMouse;
         private bool _mouseClickHandled;
+        // 键盘状态（检测 Win 键在按下瞬间最小化窗口）
+        private KeyboardState _currentKeyboard;
+        private KeyboardState _previousKeyboard;
 
         // 分辨率选项
         private readonly List<(string label, int width, int height)> _resolutionOptions = new List<(string, int, int)>
@@ -67,6 +84,8 @@ namespace TrueLanguage.MainMenu
         public MainMenuGame()
         {
             _graphics = new GraphicsDeviceManager(this);
+            // 启用深度缓冲，供星系地图与天体系统的 3D 球体正确遮挡
+            _graphics.PreferredDepthStencilFormat = DepthFormat.Depth24;
             Content.RootDirectory = "Content";
             IsMouseVisible = true;
             Window.Title = "TrueLanguage 主菜单";
@@ -79,6 +98,9 @@ namespace TrueLanguage.MainMenu
             _graphics.PreferredBackBufferWidth = 1920;
             _graphics.PreferredBackBufferHeight = 1080;
             _graphics.ApplyChanges();
+
+            // 初始化时间系统
+            _timeSystem = new TimeSystem();
         }
 
         protected override void Initialize()
@@ -97,6 +119,56 @@ namespace TrueLanguage.MainMenu
             _fontRenderer.Initialize(GraphicsDevice);
             _whiteTexture = new Texture2D(GraphicsDevice, 1, 1);
             _whiteTexture.SetData(new[] { Color.White });
+
+            // 初始化互动核心：统一调度时间 HUD 等互动组件
+            InitializeInteractionCore();
+
+            // 初始化暂停菜单（游戏内按 ESC 弹出，包含存档/读档/返回主菜单/退出）
+            _pauseMenuScene = new PauseMenuScene(GraphicsDevice);
+            _pauseMenuScene.OnResume = () =>
+            {
+                // 返回继续游戏：恢复进入暂停前的场景
+                _currentScene = _sceneBeforePause;
+                Window.Title = (_sceneBeforePause == SceneState.CelestialSystem) ? "天体系统" : "星系地图";
+            };
+            _pauseMenuScene.OnSave = () =>
+            {
+                System.Diagnostics.Debug.WriteLine("保存进度被点击");
+            };
+            _pauseMenuScene.OnLoad = () =>
+            {
+                OnLoadGame();
+            };
+            _pauseMenuScene.OnMainMenu = () =>
+            {
+                // 返回主菜单（二次确认后）：释放所有游戏场景资源
+                _galaxyMapScene?.Dispose();
+                _galaxyMapScene = null;
+                _celestialSystemScene?.Dispose();
+                _celestialSystemScene = null;
+                _currentScene = SceneState.MainMenu;
+                Window.Title = "TrueLanguage 主菜单";
+            };
+            _pauseMenuScene.OnExit = () =>
+            {
+                Exit();
+            };
+        }
+
+        /// <summary>
+        /// 初始化互动核心并注册互动组件（时间 HUD）
+        /// </summary>
+        private void InitializeInteractionCore()
+        {
+            _interactionCore = new InteractionCore(_graphics);
+            // 注册右上角两个时间显示（自定义时间 + 游戏记录时间）
+            _interactionCore.RegisterComponent(new ShijianHudon(_timeSystem, _graphics));
+            // 注册时间速率切换 UI（鼠标悬停在右上角时间显示上时滚轮切换流速）
+            var speedUI = new TimeSystemUI(_timeSystem);
+            speedUI.SetGraphicsManager(_graphics);
+            _interactionCore.RegisterComponent(speedUI);
+            _interactionCore.Initialize();
+            _interactionCore.LoadContent(GraphicsDevice);
         }
 
         /// <summary>
@@ -108,15 +180,16 @@ namespace TrueLanguage.MainMenu
             int w = viewport.Width;
             int h = viewport.Height;
 
-            // ---- 左下角三个按钮（垂直排列） ----
+            // ---- 左下角四个按钮（垂直排列，剧本战役在最上方） ----
             int btnW = 200, btnH = 50;
             int spacing = 20;
             int startX = 20;
-            int startY = h - (btnH * 3 + spacing * 2) - 20;
+            int startY = h - (btnH * 4 + spacing * 3) - 20;
 
-            _newGameRect = new Rectangle(startX, startY, btnW, btnH);
-            _loadRect = new Rectangle(startX, startY + btnH + spacing, btnW, btnH);
-            _exitRect = new Rectangle(startX, startY + (btnH + spacing) * 2, btnW, btnH);
+            _campaignRect = new Rectangle(startX, startY, btnW, btnH);
+            _newGameRect = new Rectangle(startX, startY + btnH + spacing, btnW, btnH);
+            _loadRect = new Rectangle(startX, startY + (btnH + spacing) * 2, btnW, btnH);
+            _exitRect = new Rectangle(startX, startY + (btnH + spacing) * 3, btnW, btnH);
 
             // ---- 右上角画质设置按钮 ----
             int size = 40, margin = 12, top = 12;
@@ -136,10 +209,20 @@ namespace TrueLanguage.MainMenu
 
         protected override void Update(GameTime gameTime)
         {
+            // 如果处于暂停菜单，交给 PauseMenuScene 处理
+            if (_currentScene == SceneState.Pause)
+            {
+                _pauseMenuScene?.Update(gameTime);
+                base.Update(gameTime);
+                return;
+            }
+
             // 如果已进入星系地图场景，交给 GalaxyMapScene 处理
             if (_currentScene == SceneState.GalaxyMap)
             {
                 _galaxyMapScene?.Update(gameTime);
+                // 互动核心：推进时间并更新互动组件（右上角时间 HUD）
+                _interactionCore?.Update(gameTime);
                 base.Update(gameTime);
                 return;
             }
@@ -148,6 +231,8 @@ namespace TrueLanguage.MainMenu
             if (_currentScene == SceneState.CelestialSystem)
             {
                 _celestialSystemScene?.Update(gameTime);
+                // 互动核心：推进时间并更新互动组件（右上角时间 HUD）
+                _interactionCore?.Update(gameTime);
                 base.Update(gameTime);
                 return;
             }
@@ -164,10 +249,25 @@ namespace TrueLanguage.MainMenu
             _currentMouse = Mouse.GetState();
             Point mousePos = new Point(_currentMouse.X, _currentMouse.Y);
 
+            // 维护键盘状态（检测 Win 键在按下瞬间最小化窗口）
+            _previousKeyboard = _currentKeyboard;
+            _currentKeyboard = Keyboard.GetState();
+            bool winPressed = (_currentKeyboard.IsKeyDown(Keys.LeftWindows) || _currentKeyboard.IsKeyDown(Keys.RightWindows))
+                && !(_previousKeyboard.IsKeyDown(Keys.LeftWindows) || _previousKeyboard.IsKeyDown(Keys.RightWindows));
+            if (winPressed)
+            {
+                IntPtr hWnd = Window.Handle;
+                if (hWnd != IntPtr.Zero) SDL_MinimizeWindow(hWnd);
+            }
+
             // ---- 按钮点击处理（按下瞬间） ----
             if (_currentMouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released)
             {
-                if (_newGameRect.Contains(mousePos))
+                if (_campaignRect.Contains(mousePos))
+                {
+                    OnCampaign();
+                }
+                else if (_newGameRect.Contains(mousePos))
                 {
                     OnNewGame();
                 }
@@ -231,34 +331,54 @@ namespace TrueLanguage.MainMenu
         // ---- 按钮回调 ----
         private void OnNewGame()
         {
+            // 新游戏：彻底重置上一局的场景资源与时间系统，保证二次新游戏从零开始
+            _galaxyMapScene?.Dispose();
+            _galaxyMapScene = null;
+            _celestialSystemScene?.Dispose();
+            _celestialSystemScene = null;
+            _interactionCore?.Dispose();
+            _timeSystem = new TimeSystem();
+            InitializeInteractionCore();
+
             if (_chuajianScene == null)
             {
                 _chuajianScene = new SubMenuScene(this, GraphicsDevice, () =>
                 {
                     _currentScene = SceneState.MainMenu;
                     Window.Title = "TrueLanguage 主菜单";
-                }, () =>
+                }, (rings, nationName, calendarYear) =>
                 {
-                    OnEnterGalaxyMap();
+                    // 从创建界面带回星系大小、国名与历法初始年份，进入星系地图
+                    // 将玩家自定义的历法初始年份写入时间系统
+                    _timeSystem?.SetCalendarYear(calendarYear);
+                    OnEnterGalaxyMap(rings);
                 });
             }
             _currentScene = SceneState.Chuajian;
             Window.Title = "创建界面";
         }
 
-        private void OnEnterGalaxyMap()
+        /// <summary>
+        /// 剧本战役按钮点击：目前占位，后续扩展战役模式
+        /// </summary>
+        private void OnCampaign()
+        {
+            System.Diagnostics.Debug.WriteLine("剧本战役被点击");
+        }
+
+        private void OnEnterGalaxyMap(int rings)
         {
             if (_galaxyMapScene == null)
             {
-                _galaxyMapScene = new GalaxyMapScene(_graphics, 10);
+                _galaxyMapScene = new GalaxyMapScene(_graphics, Math.Max(1, Math.Min(rings, 182)));
                 _galaxyMapScene.Initialize();
                 _galaxyMapScene.LoadContent(GraphicsDevice);
                 _galaxyMapScene.OnBack = () =>
                 {
-                    _galaxyMapScene?.Dispose();
-                    _galaxyMapScene = null;
-                    _currentScene = SceneState.MainMenu;
-                    Window.Title = "TrueLanguage 主菜单";
+                    // ESC 返回：不再直接回主菜单，而是弹出暂停菜单
+                    _sceneBeforePause = SceneState.GalaxyMap;
+                    _currentScene = SceneState.Pause;
+                    Window.Title = "暂停";
                 };
                 _galaxyMapScene.OnEnterCelestialSystem = (hexData) =>
                 {
@@ -279,17 +399,15 @@ namespace TrueLanguage.MainMenu
             _lastEnteredBodyType = mainBodyType;
             _currentScene = SceneState.MainMenu;
 
-            _celestialSystemScene = new CelestialSystemScene(_graphics, mainBodyType);
+            _celestialSystemScene = new CelestialSystemScene(_graphics, mainBodyType, _timeSystem);
             _celestialSystemScene.Initialize();
             _celestialSystemScene.LoadContent(GraphicsDevice);
             _celestialSystemScene.OnBack = () =>
             {
-                _celestialSystemScene?.Dispose();
-                _celestialSystemScene = null;
-                // 返回星系地图，重置防抖计时器
-                _galaxyMapScene?.ResetForReentry();
-                _currentScene = SceneState.GalaxyMap;
-                Window.Title = "星系地图";
+                // ESC 返回：不再直接回星系地图，而是弹出暂停菜单
+                _sceneBeforePause = SceneState.CelestialSystem;
+                _currentScene = SceneState.Pause;
+                Window.Title = "暂停";
             };
 
             _currentScene = SceneState.CelestialSystem;
@@ -320,6 +438,8 @@ namespace TrueLanguage.MainMenu
             if (_currentScene == SceneState.GalaxyMap)
             {
                 _galaxyMapScene?.Draw(gameTime, GraphicsDevice);
+                // 互动核心：绘制时间 HUD（右上角两个时间）到 3D 场景之上
+                _interactionCore?.Draw(GraphicsDevice);
                 base.Draw(gameTime);
                 return;
             }
@@ -328,6 +448,8 @@ namespace TrueLanguage.MainMenu
             if (_currentScene == SceneState.CelestialSystem)
             {
                 _celestialSystemScene?.Draw(gameTime, GraphicsDevice);
+                // 互动核心：绘制时间 HUD（右上角两个时间）到 3D 场景之上
+                _interactionCore?.Draw(GraphicsDevice);
                 base.Draw(gameTime);
                 return;
             }
@@ -336,6 +458,14 @@ namespace TrueLanguage.MainMenu
             if (_currentScene == SceneState.Chuajian)
             {
                 _chuajianScene?.Draw(gameTime);
+                base.Draw(gameTime);
+                return;
+            }
+
+            // 如果处于暂停菜单，由 PauseMenuScene 绘制（覆盖在场景之上）
+            if (_currentScene == SceneState.Pause)
+            {
+                _pauseMenuScene?.Draw(gameTime);
                 base.Draw(gameTime);
                 return;
             }
@@ -354,6 +484,8 @@ namespace TrueLanguage.MainMenu
             _fontRenderer.DrawString(_spriteBatch, TitleText, titlePos, Color.Orange);
 
             // ---- 左下角三个按钮 ----
+            bool hoverCampaign = _campaignRect.Contains(_currentMouse.X, _currentMouse.Y);
+            DrawButton(_campaignRect, "剧本战役", hoverCampaign);
             bool hoverNew = _newGameRect.Contains(_currentMouse.X, _currentMouse.Y);
             bool hoverLoad = _loadRect.Contains(_currentMouse.X, _currentMouse.Y);
             bool hoverExit = _exitRect.Contains(_currentMouse.X, _currentMouse.Y);

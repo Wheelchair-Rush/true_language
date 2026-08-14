@@ -1,3 +1,4 @@
+// leixing 类型
 using Microsoft.Xna.Framework;
 
 namespace TrueLanguage.Map

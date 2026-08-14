@@ -1,3 +1,4 @@
+// hexin_core 核心
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
