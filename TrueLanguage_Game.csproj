@@ -19,22 +19,19 @@
     <ApplicationIcon>Icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Game1.cs" />
     <Compile Remove="Game_core\GalaxyMapScene.cs" />
-    <Compile Remove="Program.cs" />
-    <Compile Remove="Game_Core\Z_hudon\**" />
-    <Compile Remove="Launcher_Core\**" />
-    <Compile Remove="Game_Game1.cs" />
     <!-- 排除旧共享 obj 目录残留，防止 AssemblyInfo 特性重复（CS0579） -->
     <Compile Remove="obj\Debug\**" />
     <EmbeddedResource Remove="game_core\hudon_interaction\**" />
-    <EmbeddedResource Remove="Game_Core\Z_hudon\**" />
     <None Remove="game_core\hudon_interaction\**" />
-    <None Remove="Game_Core\Z_hudon\**" />
   </ItemGroup>
   <ItemGroup>
     <None Remove="Icon.ico" />
     <None Remove="Icon.bmp" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Game_core\junshi_military\zhenkonxiangxian_\注释_ps.txt" />
+    <Content Include="Game_core\junshi_military\zhonglixiangxian_\注释_ps.txt" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Icon.ico">
@@ -60,10 +57,32 @@
     <None Update="General/svg/**/*.*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="General/music/**/*.*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- HTML 前端（互动层）：源在 Game_core/hudon_interaction/html/，输出到 General/web/（运行时路径不变） -->
+    <Content Include="Game_core\hudon_interaction\html\**\*.*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>General\web\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Content>
+    <None Update="Content_Game/earth.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="tech_tree.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="llm_config.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Folder Include="game_core\ditu_map\xingxi_galaxy\" />
-    <Folder Include="game_core\ditu_map\tianti_celestial\" />
+    <Folder Include="game_core\game_text\en\" />
     <Folder Include="game_core\hexin_core\" />
+    <Folder Include="General\music\ogg\" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="F:\35106718875-1-192.ogg" Link="General\music\ogg\35106718875-1-192.ogg" />
+    <None Include="Game_Core\Z_junshi\zhenkonxiangxian_\ini\.ini" />
   </ItemGroup>
 </Project>

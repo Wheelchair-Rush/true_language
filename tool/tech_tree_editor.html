@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>TrueLanguage 科技树编辑器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", sans-serif; background: #0a0e18; color: #e8e8e8; overflow: hidden; }
+  #toolbar { position: fixed; top: 0; left: 0; right: 0; height: 44px; background: #141a2c; border-bottom: 2px solid #ff8c1a;
+             display: flex; align-items: center; gap: 8px; padding: 0 12px; z-index: 10; }
+  #toolbar button { background: #202840; color: #ff8c1a; border: 1px solid #ff8c1a; padding: 5px 14px; cursor: pointer;
+                    font-size: 13px; border-radius: 3px; }
+  #toolbar button:hover { background: #ff8c1a; color: #000; }
+  #toolbar .sep { width: 1px; height: 24px; background: #3a4a6a; margin: 0 6px; }
+  #toolbar label { font-size: 12px; color: #9ab; }
+  #canvas { position: fixed; top: 44px; left: 0; right: 0; bottom: 0; overflow: hidden; }
+  svg { width: 100%; height: 100%; display: block; }
+  .node { cursor: move; }
+  .node rect { fill: #1c2440; stroke: #ff8c1a; stroke-width: 2; rx: 6; }
+  .node.selected rect { stroke: #ffd700; stroke-width: 3; }
+  .node text { fill: #fff; font-size: 13px; text-anchor: middle; font-family: "Microsoft YaHei"; }
+  .node .sub { fill: #8fa3c8; font-size: 10px; }
+  .link { stroke: #5a6a9a; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+  .link:hover { stroke: #ff6a4a; stroke-width: 3; }
+  #selbox { stroke: #ffd700; stroke-width: 1; fill: rgba(255,215,0,0.08); display: none; }
+  #panel { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); width: 760px; max-width: 94vw;
+           background: rgba(16,22,40,0.97); border: 1px solid #ff8c1a; padding: 10px 14px; z-index: 10; border-radius: 6px;
+           display: none; }
+  #panel h3 { color: #ff8c1a; font-size: 14px; margin-bottom: 6px; }
+  #panel .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #panel label { font-size: 12px; color: #9ab; display: flex; align-items: center; gap: 4px; }
+  #panel input, #panel textarea { background: #202840; border: 1px solid #3a4a6a; color: #fff; padding: 4px 6px;
+                                  font-family: "Microsoft YaHei"; }
+  #panel input[type=text] { width: 180px; }
+  #panel input[type=number] { width: 70px; }
+  #panel textarea { width: 320px; height: 30px; resize: vertical; }
+  #panel button { background: #202840; color: #ff8c1a; border: 1px solid #ff8c1a; padding: 5px 14px; cursor: pointer; }
+  #panel button:hover { background: #ff8c1a; color: #000; }
+  #hint { position: fixed; bottom: 8px; left: 12px; font-size: 12px; color: #5a6a9a; z-index: 10; }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <span style="color:#ff8c1a;font-weight:bold;margin-right:6px;">科技树编辑器</span>
+  <button onclick="addNode()">➕ 添加科技</button>
+  <button onclick="linkMode()" id="btnLink">🔗 连线模式</button>
+  <button onclick="deleteSelected()">🗑 删除选中</button>
+  <button onclick="toggleGrid()" id="btnGrid">▦ 网格: 开</button>
+  <div class="sep"></div>
+  <button onclick="saveJson()">💾 保存 JSON</button>
+  <button onclick="loadJsonFile()">📂 加载 JSON</button>
+  <input type="file" id="fileInput" accept=".json" style="display:none">
+  <div class="sep"></div>
+  <button onclick="exportTxt()">📄 导出TXT(参照)</button>
+</div>
+<div id="canvas"><svg id="svg">
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5a6a9a"/></marker></defs>
+  <rect id="selbox" x="0" y="0" width="0" height="0"></rect>
+  <g id="world"></g>
+</svg></div>
+<div id="panel">
+  <h3 id="panelTitle">科技属性</h3>
+  <div class="row">
+    <label>名称 <input type="text" id="fName"></label>
+    <label>描述 <textarea id="fDesc"></textarea></label>
+    <label>X <input type="number" id="fX" step="1"></label>
+    <label>Y <input type="number" id="fY" step="1"></label>
+    <button onclick="savePanel()">✔ 应用</button>
+    <button onclick="closePanel()">✖ 关闭</button>
+  </div>
+</div>
+<div id="hint">双击空白: 添加 | 拖动: 移动(选中一起动) | 空白拖拽: 框选 | 中键拖拽: 平移画布 | 连线模式: 点父再点子 | 右键连线: 取消</div>
+
+<script>
+// ========== 数据模型 ==========
+let nodes = [];      // {id, name, desc, x, y}
+let links = [];      // {from, to}
+let nextId = 1;
+let selectedIds = [];    // 多选
+let linkFrom = null;
+let linkModeOn = false;
+let gridOn = true;
+const GRID = 20;
+const svg = document.getElementById('svg');
+const world = document.getElementById('world');
+const NS = 'http://www.w3.org/2000/svg';
+let panX = 0, panY = 0;          // 画布平移(中键)
+
+// 世界坐标 <-> 屏幕坐标
+function toWorld(cx, cy) { return { x: cx - panX, y: cy - panY }; }
+function snap(v) { return gridOn ? Math.round(v / GRID) * GRID : v; }
+function toggleGrid() {
+  gridOn = !gridOn;
+  const b = document.getElementById('btnGrid');
+  b.textContent = '▦ 网格: ' + (gridOn ? '开' : '关');
+  render();
+}
+
+// ========== 渲染 ==========
+function render() {
+  // 清空 world，重绘（网格/连线/节点）
+  while (world.firstChild) world.removeChild(world.firstChild);
+
+  // 网格背景点阵
+  if (gridOn) {
+    const w = svg.clientWidth, h = svg.clientHeight;
+    const startX = panX % GRID, startY = panY % GRID;
+    for (let x = startX; x < w; x += GRID)
+      for (let y = startY; y < h; y += GRID) {
+        const dot = document.createElementNS(NS, 'circle');
+        dot.setAttribute('cx', x); dot.setAttribute('cy', y);
+        dot.setAttribute('r', 1); dot.setAttribute('fill', '#232c44');
+        world.appendChild(dot);
+      }
+  }
+
+  // 连线
+  for (const l of links) {
+    const a = nodes.find(n => n.id === l.from), b = nodes.find(n => n.id === l.to);
+    if (!a || !b) continue;
+    const line = document.createElementNS(NS, 'path');
+    const ax = a.x + panX, ay = a.y + 40 + panY, bx = b.x + panX, by = b.y + panY;
+    const mx = (ax + bx) / 2;
+    line.setAttribute('d', `M ${ax} ${ay} C ${mx} ${ay}, ${mx} ${by}, ${bx} ${by}`);
+    line.setAttribute('class', 'link');
+    line.setAttribute('data-from', l.from); line.setAttribute('data-to', l.to);
+    world.appendChild(line);
+  }
+
+  // 节点
+  for (const n of nodes) {
+    const g = document.createElementNS(NS, 'g');
+    const isSel = selectedIds.includes(n.id);
+    g.setAttribute('class', 'node' + (isSel ? ' selected' : ''));
+    g.setAttribute('data-id', n.id);
+    const w = 150, h = 46;
+    const rect = document.createElementNS(NS, 'rect');
+    rect.setAttribute('x', n.x + panX - w/2); rect.setAttribute('y', n.y + panY);
+    rect.setAttribute('width', w); rect.setAttribute('height', h);
+    g.appendChild(rect);
+    const t1 = document.createElementNS(NS, 'text');
+    t1.setAttribute('x', n.x + panX); t1.setAttribute('y', n.y + panY + 20); t1.textContent = n.name;
+    g.appendChild(t1);
+    const t2 = document.createElementNS(NS, 'text');
+    t2.setAttribute('x', n.x + panX); t2.setAttribute('y', n.y + panY + 38); t2.setAttribute('class', 'sub');
+    t2.textContent = n.desc || '（无描述）';
+    g.appendChild(t2);
+    world.appendChild(g);
+  }
+}
+
+// ========== 交互 ==========
+function nodeAt(x, y) {
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const n = nodes[i];
+    const nx = n.x + panX, ny = n.y + panY;
+    if (x >= nx - 75 && x <= nx + 75 && y >= ny && y <= ny + 46) return n;
+  }
+  return null;
+}
+
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  let t = lenSq === 0 ? 0 : ((px - x1) * dx + (py - y1) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function linkAt(x, y) {
+  for (let i = links.length - 1; i >= 0; i--) {
+    const a = nodes.find(n => n.id === links[i].from), b = nodes.find(n => n.id === links[i].to);
+    if (!a || !b) continue;
+    const ax = a.x + panX, ay = a.y + 40 + panY, bx = b.x + panX, by = b.y + panY;
+    const mx = (ax + bx) / 2;
+    // 采样贝塞尔曲线中间点做近似判定
+    const cx = 0.25*ax + 0.75*mx, cy = 0.25*ay + 0.75*ay;
+    const dx = 0.75*mx + 0.25*bx, dy = 0.75*by + 0.25*by;
+    if (distToSegment(x, y, ax, ay, mx, ay) < 7) return i;
+    if (distToSegment(x, y, mx, by, bx, by) < 7) return i;
+  }
+  return -1;
+}
+
+// 框选状态
+let marquee = null;        // {x0,y0,x1,y1}
+let dragNodes = null;      // 拖动的节点集合 {nodes:[], offX, offY}
+let panning = false, panStartX = 0, panStartY = 0, panStartPx = 0, panStartPy = 0;
+
+svg.addEventListener('mousedown', e => {
+  const rect = svg.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+
+  // 中键：平移画布
+  if (e.button === 1) {
+    panning = true;
+    panStartX = mx; panStartY = my; panStartPx = panX; panStartPy = panY;
+    e.preventDefault();
+    return;
+  }
+
+  // 右键：取消连线
+  if (e.button === 2) {
+    const li = linkAt(mx, my);
+    if (li >= 0) { links.splice(li, 1); render(); }
+    return;
+  }
+
+  if (e.button !== 0) return;
+
+  // 连线模式：点父节点再点子节点
+  if (linkModeOn) {
+    const li = linkAt(mx, my);
+    if (li >= 0) { links.splice(li, 1); render(); return; }
+    const n = nodeAt(mx, my);
+    if (n) {
+      if (!linkFrom) linkFrom = n;
+      else if (linkFrom !== n) { links.push({from: linkFrom.id, to: n.id}); linkFrom = null; render(); }
+      else linkFrom = null;
+    }
+    return;
+  }
+
+  const n = nodeAt(mx, my);
+  if (n) {
+    // 已选中：开始拖动整组；未选中：单选该节点
+    if (!selectedIds.includes(n.id)) { selectedIds = [n.id]; render(); }
+    dragNodes = { nodes: selectedIds.map(id => nodes.find(x => x.id === id)).filter(Boolean),
+                  offX: mx - n.x, offY: my - n.y };
+    showPanel(n);
+  } else {
+    // 空白：开始框选
+    selectedIds = [];
+    marquee = { x0: mx, y0: my, x1: mx, y1: my };
+    render(); closePanel();
+  }
+});
+
+svg.addEventListener('mousemove', e => {
+  const rect = svg.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+
+  if (panning) {
+    panX = panStartPx + (mx - panStartX);
+    panY = panStartPy + (my - panStartY);
+    render();
+    return;
+  }
+
+  if (dragNodes) {
+    const dx = mx - dragNodes.offX, dy = my - dragNodes.offY;
+    for (const n of dragNodes.nodes) {
+      n.x = snap(dx - (dragNodes.nodes[0] ? 0 : 0));  // 占位
+      break;
+    }
+    // 组内相对位移：保持节点间相对位置
+    const first = dragNodes.nodes[0];
+    if (first) {
+      const base = first;
+      const nx = snap(mx - dragNodes.offX), ny = snap(my - dragNodes.offY);
+      const relX = nx - base.x, relY = ny - base.y;
+      for (const n of dragNodes.nodes) { n.x = snap(n.x + relX); n.y = snap(n.y + relY); }
+    }
+    render();
+    return;
+  }
+
+  if (marquee) {
+    marquee.x1 = mx; marquee.y1 = my;
+    const sb = document.getElementById('selbox');
+    const x = Math.min(marquee.x0, marquee.x1), y = Math.min(marquee.y0, marquee.y1);
+    const w = Math.abs(marquee.x1 - marquee.x0), h = Math.abs(marquee.y1 - marquee.y0);
+    sb.setAttribute('x', x); sb.setAttribute('y', y); sb.setAttribute('width', w); sb.setAttribute('height', h);
+    sb.style.display = w > 3 || h > 3 ? 'block' : 'none';
+  }
+});
+
+svg.addEventListener('mouseup', e => {
+  if (e.button === 1) { panning = false; return; }
+  if (dragNodes) { dragNodes = null; return; }
+  if (marquee) {
+    const sb = document.getElementById('selbox');
+    sb.style.display = 'none';
+    // 完成框选：选中与框相交的节点
+    const x0 = Math.min(marquee.x0, marquee.x1), y0 = Math.min(marquee.y0, marquee.y1);
+    const x1 = Math.max(marquee.x0, marquee.x1), y1 = Math.max(marquee.y0, marquee.y1);
+    if (x1 - x0 > 3 || y1 - y0 > 3) {
+      selectedIds = nodes.filter(n => {
+        const nx = n.x + panX, ny = n.y + panY;
+        return nx + 75 > x0 && nx - 75 < x1 && ny + 46 > y0 && ny < y1;
+      }).map(n => n.id);
+      render();
+    }
+    marquee = null;
+  }
+});
+
+svg.addEventListener('contextmenu', e => e.preventDefault());
+
+svg.addEventListener('dblclick', e => {
+  const rect = svg.getBoundingClientRect();
+  const n = nodeAt(e.clientX - rect.left, e.clientY - rect.top);
+  if (!n) addNode(e.clientX - rect.left, e.clientY - rect.top);
+});
+
+// ========== 功能 ==========
+function addNode(x, y) {
+  const rect = svg.getBoundingClientRect();
+  const w = toWorld(x ?? rect.width/2 + (Math.random()*100-50), y ?? rect.height/2 + (Math.random()*100-50));
+  nodes.push({id: nextId++, name: '新科技', desc: '', x: snap(w.x), y: snap(w.y)});
+  render();
+}
+
+function linkMode() {
+  linkModeOn = !linkModeOn; linkFrom = null;
+  document.getElementById('btnLink').style.background = linkModeOn ? '#ff8c1a' : '';
+  document.getElementById('btnLink').style.color = linkModeOn ? '#000' : '';
+}
+
+function deleteSelected() {
+  if (!selectedIds.length) { alert('请先选中科技节点（点击或框选）'); return; }
+  nodes = nodes.filter(n => !selectedIds.includes(n.id));
+  links = links.filter(l => !selectedIds.includes(l.from) && !selectedIds.includes(l.to));
+  selectedIds = []; render(); closePanel();
+}
+
+function showPanel(n) {
+  const p = document.getElementById('panel');
+  p.style.display = 'block';
+  document.getElementById('fName').value = n.name;
+  document.getElementById('fDesc').value = n.desc || '';
+  document.getElementById('fX').value = Math.round(n.x);
+  document.getElementById('fY').value = Math.round(n.y);
+}
+
+function savePanel() {
+  if (!selectedIds.length) return;
+  const n = nodes.find(x => x.id === selectedIds[selectedIds.length - 1]);
+  if (!n) return;
+  n.name = document.getElementById('fName').value || '未命名';
+  n.desc = document.getElementById('fDesc').value;
+  n.x = snap(parseFloat(document.getElementById('fX').value) || n.x);
+  n.y = snap(parseFloat(document.getElementById('fY').value) || n.y);
+  render();
+}
+
+function closePanel() { document.getElementById('panel').style.display = 'none'; }
+
+function saveJson() {
+  const data = { techs: nodes, prereqs: links.map(l => ({tech: l.to, requires: l.from})) };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'tech_tree.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function loadJsonFile() { document.getElementById('fileInput').click(); }
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      nodes = (data.techs || []).map(t => ({id: t.Id ?? t.id, name: t.Name ?? t.name, desc: t.Desc ?? t.desc ?? '', x: t.X ?? t.x ?? 0, y: t.Y ?? t.y ?? 0}));
+      links = (data.prereqs || []).map(p => ({from: p.Requires ?? p.requires, to: p.Tech ?? p.tech}));
+      nextId = nodes.length ? Math.max(...nodes.map(n => n.id)) + 1 : 1;
+      selectedIds = []; render();
+    } catch (err) { alert('JSON 解析失败: ' + err.message); }
+  };
+  reader.readAsText(file);
+});
+
+function exportTxt() {
+  let txt = '=== 科技树 (设计参考) ===\n\n';
+  for (const n of nodes) {
+    const pre = links.filter(l => l.to === n.id).map(l => {
+      const p = nodes.find(x => x.id === l.from);
+      return p ? p.name : l.from;
+    });
+    txt += `【${n.name}】\n  前置: ${pre.length ? pre.join(', ') : '无'}\n  描述: ${n.desc || '无'}\n\n`;
+  }
+  const blob = new Blob([txt], {type: 'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'tech_tree_参考.txt'; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// 初始化示例
+(function initDemo() {
+  const rect = svg.getBoundingClientRect();
+  const cx = rect.width / 2;
+  const demo = [
+    {id:1, name:'基础物理学', desc:'解锁基础研究', x:cx-450, y:80},
+    {id:2, name:'化学推进', desc:'化学火箭引擎', x:cx-300, y:200},
+    {id:3, name:'核热推进', desc:'核热火箭引擎', x:cx-150, y:200},
+    {id:4, name:'聚变推进', desc:'聚变引擎', x:cx+50, y:320},
+    {id:5, name:'反物质推进', desc:'反物质引擎', x:cx+200, y:320},
+    {id:6, name:'亚光速航行', desc:'跨星系航行', x:cx+350, y:440},
+  ];
+  nodes = demo; nextId = 7;
+  links = [
+    {from:1, to:2}, {from:1, to:3},
+    {from:2, to:4}, {from:3, to:4},
+    {from:4, to:5}, {from:5, to:6},
+  ];
+  render();
+})();
+</script>
+</body>
+</html>

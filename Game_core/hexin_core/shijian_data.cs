@@ -1,4 +1,4 @@
-﻿// shijian_data 时间数据
+// shijian_data 时间数据
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -170,7 +170,7 @@ namespace TrueLanguage.Core
             _fractionalHours = 0;
             _calendarStartYear = 2000;
             _maxSpeed = TimeSpeed.OneYearPerSecond; // 默认允许最高速
-            _speed = TimeSpeed.OneDay;              // 默认每秒1天
+            _speed = TimeSpeed.OneHour;             // 默认每秒 1 小时
         }
 
         /// <summary>

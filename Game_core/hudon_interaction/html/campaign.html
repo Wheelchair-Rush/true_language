@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang='zh'>
+<head>
+<meta charset='UTF-8'>
+<title>剧本战役</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; }
+  body {
+    font-family:'Microsoft YaHei',sans-serif;
+    background:#070b14; color:#ffffff;
+    display:flex; align-items:center; justify-content:center;
+    min-height:100vh; overflow:hidden;
+  }
+  #card { width:420px; display:flex; flex-direction:column; gap:20px; }
+  .page-title { font-size:28px; font-weight:300; letter-spacing:3px; }
+  .page-sub { font-size:13px; font-weight:300; color:rgba(255,255,255,0.5); margin-top:-12px; letter-spacing:1px; }
+  .placeholder {
+    font-size:14px; font-weight:300; color:rgba(255,255,255,0.6);
+    line-height:2; letter-spacing:1px;
+  }
+  .btn {
+    background:transparent; border:none; color:#ffffff;
+    font-size:15px; font-weight:300; font-family:inherit;
+    text-align:left; padding:10px 4px; cursor:pointer;
+    letter-spacing:2px; width:100%;
+    border-bottom:1px solid rgba(255,255,255,0.25);
+    transition:border-color 0.2s, padding-left 0.2s;
+  }
+  .btn:hover { border-bottom-color:#ffffff; padding-left:10px; }
+</style>
+<!-- 单例控制：游戏性页面同一时刻只允许一个存活（HTML 工具页不引入，可独立多开） -->
+<script src='/single.js'></script>
+</head>
+<body>
+<div id='card'>
+  <div class='page-title'>剧本战役</div>
+  <div class='page-sub'>战役模式 · 开发中</div>
+  <div class='placeholder'>
+    剧本战役功能正在制作中。<br>
+    敬请期待。
+  </div>
+  <button class='btn' id='back'>← 返回主菜单</button>
+</div>
+<script>
+  document.getElementById('back').onclick = () => { location.href = '/'; };
+</script>
+<script>
+// 开发热更新
+(function () {
+  var page = 'campaign.html';
+  var last = 0;
+  function tick() {
+    fetch('/api/fs?file=' + page + '&_=' + Date.now())
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) {
+          if (last && j.mtime !== last) { location.reload(); return; }
+          last = j.mtime;
+        }
+        setTimeout(tick, 1200);
+      })
+      .catch(function () { setTimeout(tick, 3000); });
+  }
+  setTimeout(tick, 1500);
+})();
+</script>
+</body>
+</html>

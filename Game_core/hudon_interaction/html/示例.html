@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang='zh'>
+<head>
+    <meta charset='UTF-8'>
+    <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+    <title>预设国界面 · 真实布料飘动</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Microsoft YaHei', sans-serif;
+            background: #070b14;
+            color: #fff;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #page {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: radial-gradient(ellipse at 30% 50%, #111b2e 0%, #070b14 80%);
+        }
+
+        #page::before {
+            content: '';
+            position: absolute;
+            top: -30%;
+            right: -20%;
+            width: 80%;
+            height: 120%;
+            background: radial-gradient(ellipse, rgba(212, 168, 67, 0.04) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ===== 列表页 ===== */
+        #listCard {
+            position: relative;
+            z-index: 2;
+            max-width: 520px;
+            margin: 0 auto;
+            padding: 40px 48px 32px;
+            background: rgba(12, 18, 34, 0.72);
+            backdrop-filter: blur(20px) saturate(1.2);
+            -webkit-backdrop-filter: blur(20px) saturate(1.2);
+            border: 1px solid rgba(212, 168, 67, 0.20);
+            border-radius: 20px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(212, 168, 67, 0.05) inset;
+            top: 50%;
+            transform: translateY(-50%);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        #listCard.hidden {
+            opacity: 0;
+            transform: translateY(-50%) scale(0.96);
+            pointer-events: none;
+        }
+
+        #listCard h1 {
+            color: #d4a843;
+            font-size: 26px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-align: center;
+            margin-bottom: 2px;
+        }
+        #listCard .sub {
+            color: rgba(255, 255, 255, 0.45);
+            font-size: 13px;
+            font-weight: 300;
+            text-align: center;
+            letter-spacing: 1px;
+            margin-bottom: 28px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            padding-bottom: 18px;
+        }
+
+        #btns {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 380px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        #btns::-webkit-scrollbar {
+            width: 3px;
+        }
+        #btns::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 4px;
+        }
+        #btns::-webkit-scrollbar-thumb {
+            background: rgba(212, 168, 67, 0.3);
+            border-radius: 4px;
+        }
+
+        .presetBtn {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            width: 100%;
+            padding: 14px 20px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 400;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            text-align: left;
+        }
+        .presetBtn:hover {
+            background: rgba(212, 168, 67, 0.10);
+            border-color: rgba(212, 168, 67, 0.30);
+            transform: translateX(4px);
+            box-shadow: 0 4px 24px rgba(212, 168, 67, 0.06);
+        }
+        .presetBtn .pname {
+            flex: 1;
+            font-weight: 500;
+            letter-spacing: 0.3px;
+        }
+        .presetBtn .pscale {
+            font-size: 12px;
+            font-weight: 300;
+            color: rgba(255, 255, 255, 0.35);
+            letter-spacing: 0.5px;
+        }
+        .presetBtn .arrow {
+            color: rgba(212, 168, 67, 0.3);
+            font-size: 18px;
+            transition: transform 0.2s ease;
+        }
+        .presetBtn:hover .arrow {
+            transform: translateX(4px);
+            color: rgba(212, 168, 67, 0.7);
+        }
+
+        #backLink {
+            display: inline-block;
+            margin-top: 22px;
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 13px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: color 0.2s ease;
+            letter-spacing: 0.5px;
+            padding: 4px 0;
+        }
+        #backLink:hover {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        /* ===== 详情页 ===== */
+        #detail {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            background: #070b14;
+            overflow: hidden;
+        }
+        #detail.hidden {
+            display: none !important;
+        }
+
+        #flagWrap {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        #dFlag {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        #dShade {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            background: linear-gradient(to right,
+                    rgba(7, 11, 20, 0.96) 0%,
+                    rgba(7, 11, 20, 0.82) 18%,
+                    rgba(7, 11, 20, 0.50) 33%,
+                    rgba(7, 11, 20, 0.15) 50%,
+                    rgba(7, 11, 20, 0) 70%
+                );
+        }
+
+        #dText {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 48%;
+            height: 100%;
+            padding: 56px 40px 120px 48px;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            color: #ffffff;
+            pointer-events: none;
+        }
+        #dText .dbtns {
+            pointer-events: auto;
+        }
+
+        #dText h1 {
+            color: #ffffff;
+            font-size: 36px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+            line-height: 1.2;
+        }
+
+        #dText .intro {
+            color: rgba(255, 255, 255, 0.75);
+            font-size: 15px;
+            font-weight: 300;
+            line-height: 1.8;
+            max-width: 60%;
+            margin-bottom: 28px;
+            border-left: 2px solid rgba(212, 168, 67, 0.25);
+            padding-left: 18px;
+            margin-top: 2px;
+        }
+
+        #dText .info-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 18px;
+        }
+        #dText .info-item {
+            display: flex;
+            flex-direction: column;
+        }
+        #dText .info-item .label {
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+        #dText .info-item .value {
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 400;
+            margin-top: 2px;
+            letter-spacing: 0.3px;
+        }
+
+        /* ---- 意识形态标签：弹性换行，宽度自适应文字 ---- */
+        #dText .ideologies-wrap {
+            display: grid;
+            grid-template-columns: repeat(3, max-content);   /* 每行固定 3 个标签，宽度自适应内容 */
+            gap: 6px 10px;
+            margin-top: 6px;
+            max-width: 100%;
+            justify-content: start;
+        }
+        #dText .ideologies-wrap .tag {
+            white-space: nowrap;          /* 文字不换行，保持标签内文字完整 */
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 20px;          /* 保持圆角 */
+            padding: 4px 14px;
+            font-size: 11px;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.7);
+            letter-spacing: 0.3px;
+            text-align: center;
+            cursor: pointer;
+            transition: color 0.2s, background 0.2s, border-color 0.2s;
+            line-height: 1.4;
+            text-decoration: none;        /* 移除下划线 */
+            width: fit-content;           /* 宽度由内容决定（自适应文本宽度） */
+            flex: 0 0 auto;
+            pointer-events: auto;         /* ★ 关键修复：父级 #dText 是 pointer-events:none，
+                                             标签必须显式恢复，否则鼠标完全无法点击 */
+        }
+        #dText .ideologies-wrap .tag:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .dbtns {
+            position: absolute;
+            bottom: 44px;
+            left: 48px;
+            z-index: 4;
+            display: flex;
+            gap: 14px;
+            pointer-events: auto;
+        }
+        .dbtn {
+            background: transparent;
+            color: #ffffff;
+            border: none;
+            font-size: 26.6px;           /* 14px * 1.9 */
+            font-weight: 400;
+            font-family: inherit;
+            cursor: pointer;
+            pointer-events: auto;        /* ★ 父级 #dText pointer-events:none，按钮必须恢复 */
+            transition: background 0.25s ease, color 0.25s ease;
+            letter-spacing: 0.5px;
+            padding: 8px 16px;
+            border-radius: 0;
+        }
+        .dbtn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        #detail.fade-in {
+            animation: detailFadeIn 0.6s ease forwards;
+        }
+        @keyframes detailFadeIn {
+            0% { opacity: 0; transform: scale(1.02); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        #volBox {
+            position: fixed;
+            right: 16px;
+            bottom: 44px;
+            z-index: 100;
+            background: rgba(16, 22, 40, 0.6);
+            border-radius: 0;
+            padding: 4px 10px;
+            font-size: 26.6px;
+            color: #8fa3c8;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+            font-family: Consolas, monospace;
+            min-width: 60px;
+            text-align: center;
+            border: none;
+        }
+        #volBox:hover {
+            background: rgba(16, 22, 40, 0.9);
+        }
+        #volPct {
+            display: block;
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 820px) {
+            #listCard {
+                max-width: 92%;
+                padding: 32px 24px 28px;
+                top: 48%;
+                transform: translateY(-50%);
+            }
+            #listCard h1 { font-size: 22px; }
+            #dText {
+                width: 60%;
+                padding: 32px 24px 100px 28px;
+            }
+            #dText h1 { font-size: 28px; }
+            #dText .intro {
+                font-size: 13px;
+                padding-left: 14px;
+                max-width: 70%;
+            }
+            .dbtn { font-size: 22px; }
+            #volBox { font-size: 22px; bottom: 44px; }
+            .dbtns { left: 28px; bottom: 28px; flex-wrap: wrap; }
+        }
+
+        @media (max-width: 520px) {
+            #listCard { padding: 24px 16px 20px; }
+            #listCard h1 { font-size: 18px; }
+            .presetBtn { padding: 10px 14px; font-size: 13px; gap: 10px; }
+            #dText {
+                width: 70%;
+                padding: 24px 16px 90px 18px;
+            }
+            #dText h1 { font-size: 22px; }
+            #dText .intro {
+                font-size: 12px;
+                padding-left: 10px;
+                margin-bottom: 16px;
+                max-width: 80%;
+            }
+            .dbtn { font-size: 18px; }
+            #volBox { font-size: 18px; bottom: 44px; }
+            .dbtns { left: 18px; bottom: 20px; gap: 8px; }
+        }
+
+        .hidden { display: none !important; }
+
+        /* ============================================================
+           意识形态含义介绍面板
+        ============================================================ */
+        #ideologyModal {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        #ideologyModalCard {
+            background: #0d1424;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 0;               /* 直角 */
+            padding: 36px 40px;
+            max-width: 480px;
+            width: 86%;
+            color: #ffffff;
+        }
+        #ideoTitle {
+            font-size: 20px;
+            font-weight: 600;
+            color: #d4a843;
+            margin-bottom: 16px;
+            letter-spacing: 0.5px;
+        }
+        #ideoDesc {
+            font-size: 15px;
+            line-height: 1.9;
+            color: rgba(255, 255, 255, 0.85);
+            margin-bottom: 28px;
+        }
+        #ideoClose {
+            background: #d4a843;
+            color: #070b14;
+            border: none;
+            font-size: 15px;
+            font-weight: 600;
+            padding: 10px 32px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #ideoClose:hover { background: #e8c35a; }
+
+        /* ============================================================
+           实体历史阅读层：全屏覆盖，国旗变暗，文本居中
+        ============================================================ */
+        #historyOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            background: rgba(5, 8, 16, 0.82);   /* 半透明深色 → 国旗变暗 */
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+        #historyBody {
+            max-width: 780px;
+            width: 100%;
+            max-height: 86vh;
+            overflow-y: auto;
+            color: #ffffff;
+        }
+        #historyText {
+            font-size: 15px;              /* 与 .intro 一致 */
+            font-weight: 300;
+            line-height: 1.9;
+            color: rgba(255, 255, 255, 0.88);
+            white-space: pre-wrap;        /* 保留段落换行 */
+        }
+        #historyBtns {
+            display: flex;
+            gap: 14px;
+            margin-top: 26px;
+        }
+        #historyBtns button {
+            background: transparent;
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 10px 26px;
+            font-size: 14px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        #historyBtns button:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+    <div id='volBox' title='滚动调节音量，点击静音/恢复'>
+        <span id='volPct'>100%</span>
+    </div>
+
+    <div id='page'>
+        <div id='listCard'>
+            <h1>✦ 修改起始</h1>
+            <div id='btns'></div>
+            <button id='backLink'>← 返回启动器</button>
+        </div>
+
+        <div id='detail' class='hidden'>
+            <div id='flagWrap'><img id='dFlag' alt='国旗'></div>
+            <div id='dShade'></div>
+            <div id='dText'>
+                <h1 id='dName'></h1>
+                <p class='intro' id='dIntro'></p>
+
+                <div class='info-grid'>
+                    <div class='info-item'>
+                        <span class='label'>政治实体</span>
+                        <span class='value' id='dEntity'></span>
+                    </div>
+                    <div class='info-item'>
+                        <span class='label'>实体规模</span>
+                        <span class='value' id='dScale2'></span>
+                    </div>
+                </div>
+
+                <div class='info-item' style='margin-bottom:4px;'>
+                    <span class='label'>意识形态</span>
+                    <div class='ideologies-wrap' id='dIdeologies'></div>
+                </div>
+
+                <button class='dbtn' id='dHistory' style='margin-top:16px; align-self:flex-start;'>实体历史</button>
+
+                <div class='dbtns'>
+                    <button class='dbtn' id='dBack'>返回列表</button>
+                    <button class='dbtn confirm' id='dSelect'>作为起始</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 意识形态含义介绍面板（点击标签弹出） -->
+    <div id='ideologyModal' class='hidden'>
+        <div id='ideologyModalCard'>
+            <div id='ideoTitle'></div>
+            <div id='ideoDesc'></div>
+            <button id='ideoClose'>关闭</button>
+        </div>
+    </div>
+
+    <!-- 实体历史阅读层：全屏，国旗变暗 + 历史文本居中 -->
+    <div id='historyOverlay' class='hidden'>
+        <div id='historyBody'>
+            <div id='historyText'></div>
+            <div id='historyBtns'>
+                <button id='historyRead'>🔊 朗读（系统语音）</button>
+                <button id='historyStop' class='hidden'>⏹ 停止</button>
+                <button id='historyClose'>关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var PRESETS = [{
+            id: 'earth',
+            name: '地球文明',
+            flagSvg: '<rect width="1200" height="800" x="-600" y="-400" fill="#013ba6"/>' +
+                '<g transform="translate(145.663293,0)"><circle r="145.663293" fill="none" stroke="#013ba6" stroke-width="39.030362"/><circle r="145.663293" fill="none" stroke="#fff" stroke-width="17.346827"/></g>' +
+                '<g transform="translate(-145.663293,0)"><circle r="145.663293" fill="none" stroke="#013ba6" stroke-width="39.030362"/><circle r="145.663293" fill="none" stroke="#fff" stroke-width="17.346827"/></g>' +
+                '<g transform="rotate(60) translate(145.663293,0)"><circle r="145.663293" fill="none" stroke="#013ba6" stroke-width="39.030362"/><circle r="145.663293" fill="none" stroke="#fff" stroke-width="17.346827"/></g>' +
+                '<g transform="rotate(-60) translate(145.663293,0)"><circle r="145.663293" fill="none" stroke="#013ba6" stroke-width="39.030362"/><circle r="145.663293" fill="none" stroke="#fff" stroke-width="17.346827"/></g>' +
+                '<g transform="rotate(120) translate(145.663293,0)"><circle r="145.663293" fill="none" stroke="#013ba6" stroke-width="39.030362"/><circle r="145.663293" fill="none" stroke="#fff" stroke-width="17.346827"/></g>' +
+                '<g transform="rotate(180) translate(145.663293,0)"><circle r="145.663293" fill="none" stroke="#013ba6" stroke-width="39.030362"/><circle r="145.663293" fill="none" stroke="#fff" stroke-width="17.346827"/></g>',
+            music: 'General/music/ogg/Singing_and_a_Smile.ogg',
+            musicName: 'Singing and a Smile',
+            intro: '人类的未来，理应是和平的、开放的、可持续的。这就是我们选择的道路。',
+            entity: '地球文明',
+            scale: '行星级',
+            ideologies: [
+                { name: '1-4-2-2 全球化', desc: '主张超越国界的经济与文化交流，全球合作解决共同挑战，人类作为整体命运与共。' },
+                { name: '1-4-2-3 环保主义', desc: '以生态可持续为核心价值，保护星球生态平衡，限制过度开发，追求人与自然的长期共存。' },
+                { name: '1-4-2-2 千禧年', desc: '相信未来会更加美好，拥抱技术进步与社会进步，以乐观主义驱动文明向前。' },
+                { name: '1-4-2 世俗人道主义', desc: '以人的福祉为最高准则，不依赖宗教教条，推崇理性、科学与人权，关怀每一个个体。' },
+                { name: '1-1-1-3 科学消费主义', desc: '用理性与科学引导消费，重视效率与创新，让科技驱动的富足生活成为文明基石。' }
+            ]
+        }];
+
+        var active = null;
+        var btns = document.getElementById('btns');
+        var listCard = document.getElementById('listCard');
+        var detail = document.getElementById('detail');
+
+        var _audio = null;
+        var _currentMusic = '';
+        var volPct = document.getElementById('volPct');
+        var currentVolume = 1.0;
+        var savedVolume = 1.0;
+        var isMuted = false;
+
+        function updateVolDisplay() {
+            var pct = Math.round(currentVolume * 100);
+            volPct.textContent = pct + '%';
+        }
+
+        function setVolume(val) {
+            val = Math.max(0, Math.min(1, val));
+            currentVolume = val;
+            if (_audio) _audio.volume = val;
+            if (val === 0) {
+                isMuted = true;
+            } else {
+                isMuted = false;
+                savedVolume = val;
+            }
+            updateVolDisplay();
+        }
+
+        function toggleMute() {
+            if (isMuted) {
+                setVolume(savedVolume > 0 ? savedVolume : 0.5);
+            } else {
+                savedVolume = currentVolume;
+                setVolume(0);
+            }
+        }
+
+        function playMusic(path) {
+            if (_currentMusic === path) return;
+            stopMusic();
+            if (!path) return;
+            _currentMusic = path;
+            _audio = new Audio();
+            _audio.src = path;
+            _audio.loop = true;
+            _audio.volume = currentVolume;
+            _audio.play().catch(function() {});
+        }
+
+        function stopMusic() {
+            if (_audio) {
+                _audio.pause();
+                _audio.src = '';
+                _audio = null;
+            }
+            _currentMusic = '';
+        }
+
+        var volBox = document.getElementById('volBox');
+        volBox.addEventListener('wheel', function(e) {
+            e.preventDefault();
+            var delta = e.deltaY > 0 ? -0.05 : 0.05;
+            var newVal = currentVolume + delta;
+            setVolume(newVal);
+        }, { passive: false });
+
+        volBox.addEventListener('click', function() {
+            toggleMute();
+        });
+
+        setVolume(1.0);
+
+        function renderList() {
+            btns.innerHTML = '';
+            PRESETS.forEach(function(p) {
+                var b = document.createElement('button');
+                b.className = 'presetBtn';
+                var nameSpan = document.createElement('span');
+                nameSpan.className = 'pname';
+                nameSpan.textContent = p.name;
+                var scaleSpan = document.createElement('span');
+                scaleSpan.className = 'pscale';
+                scaleSpan.textContent = p.scale;
+                var arrowSpan = document.createElement('span');
+                arrowSpan.className = 'arrow';
+                arrowSpan.textContent = '→';
+                b.appendChild(nameSpan);
+                b.appendChild(scaleSpan);
+                b.appendChild(arrowSpan);
+                b.onclick = function() { showDetail(p); };
+                btns.appendChild(b);
+            });
+        }
+
+        function showDetail(p) {
+            active = p;
+            playMusic(p.music);
+
+            listCard.classList.add('hidden');
+            detail.classList.remove('hidden');
+            detail.classList.remove('fade-in');
+            void detail.offsetWidth;
+            detail.classList.add('fade-in');
+
+            document.getElementById('dName').textContent = p.name;
+
+            var introEl = document.getElementById('dIntro');
+            introEl.innerHTML = p.intro.replace('可持续的。', '可持续的。<br>');
+
+            document.getElementById('dEntity').textContent = p.entity;
+            document.getElementById('dScale2').textContent = p.scale;
+
+            // 意识形态标签：点击弹出含义介绍面板（介绍标签的含义，不跳页）
+            var idg = document.getElementById('dIdeologies');
+            idg.innerHTML = '';
+            (p.ideologies || []).forEach(function(it) {
+                // 兼容字符串或对象两种数据
+                var name = typeof it === 'string' ? it : it.name;
+                var desc = typeof it === 'string' ? '该意识形态的详细含义待补充。' : it.desc;
+                var el = document.createElement('button');
+                el.className = 'tag';
+                el.type = 'button';
+                el.textContent = name;
+                el.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    showIdeologyInfo(name, desc);
+                });
+                idg.appendChild(el);
+            });
+
+            var wrap = document.getElementById('flagWrap');
+            var flagImg = document.getElementById('dFlag');
+            if (p.flagSvg) {
+                var fullSvg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ' +
+                    'width="1200" height="800" viewBox="-600 -400 1200 800">' + p.flagSvg + '</svg>';
+                flagImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fullSvg);
+                wrap.style.display = 'flex';
+            } else {
+                wrap.style.display = 'none';
+            }
+        }
+
+        // ================================================================
+        //  意识形态含义介绍面板：点击标签弹出，介绍该意识形态的含义
+        // ================================================================
+        function showIdeologyInfo(name, desc) {
+            document.getElementById('ideoTitle').textContent = name;
+            document.getElementById('ideoDesc').textContent = desc;
+            document.getElementById('ideologyModal').classList.remove('hidden');
+        }
+        function closeIdeologyInfo() {
+            document.getElementById('ideologyModal').classList.add('hidden');
+        }
+        document.getElementById('ideoClose').onclick = closeIdeologyInfo;
+        // 点击遮罩空白处也关闭
+        document.getElementById('ideologyModal').addEventListener('click', function(e) {
+            if (e.target === this) closeIdeologyInfo();
+        });
+
+        // ================================================================
+        //  实体历史：显示背景文本 + 朗读（Piper 集成）
+        // ================================================================
+        var HISTORY_TEXT = '经过几个世纪的持续斗争、战争与动荡之后，人类终于团结在一起，建立了七大陆联合联邦（UFSC）。' +
+            '决定让联邦的每个成员都提供武装力量，组建一个统一的军事单位，以维护地球安全并解决可能出现的冲突。' +
+            '从此，任何单个团体都无法再使用武力来实现自己的目的了。\n\n' +
+            '在短短几年内，联邦建立了一个名为“超脑”的全球防御网络。实际上，它是一个超级智能的巨型计算机——' +
+            '由地球上数百位最杰出的科学家共同研发而成，具有独一无二的特性。该网络由智能软件操控，' +
+            '由分布在世界各地的 22 个军事基地组成，这些基地都位于人口稀少的地方，以便在发生冲突时能够迅速采取行动。' +
+            '从那时起，再也没有任何机械装置可以由人类直接控制了。只有每个联邦代表才能批准激活“超脑”系统。\n\n' +
+            '然而，全球社会也肩负着沉重的负担。那些陷入精神空虚的人们寻求着能够带来救赎的组织作为庇护所。' +
+            '其中最具有影响力的是 Beho-Sunns 教派。该教派富有魅力的领袖们凭借个人的魅力与口才，吸引了越来越多的人加入。' +
+            '他们的追随者涵盖了各个社会阶层：工人、科学家、律师，甚至是精英政治家。\n\n' +
+            '而这一切的背后，都隐藏着一种邪恶的计划——掌控“超意识”。Beho-Sunns 的信徒们并不知道，' +
+            '在他们的冥想时刻，该教派会从信徒的脑海中收集各种信息。经过多年的努力，Beho-Sunns 终于掌握了' +
+            '关于“超意识”运作机制的大量知识，并成功破解了控制“超意识”的软件。\n\n' +
+            '碰巧，贝霍-桑恩的领导人试图攻击“超意识”，但由于受到了复杂的防火墙保护，他们的计划失败了。' +
+            '这一失败带来了严重的后果：全球防御系统陷入了混乱，开始失灵。贝霍-桑恩的成员迅速从失败中恢复过来，' +
+            '并开始占领那些毫无防御能力的军事基地。\n\n' +
+            '他们的行为必须被制止！为此，UFSC 宣布进入战争状态。';
+
+        var historyOverlay = document.getElementById('historyOverlay');
+        var historyText = document.getElementById('historyText');
+        var historyReadBtn = document.getElementById('historyRead');
+        var historyStopBtn = document.getElementById('historyStop');
+        var _ttsSpeaking = false;
+
+        function openHistory() {
+            historyText.textContent = HISTORY_TEXT;
+            historyOverlay.classList.remove('hidden');
+        }
+        function closeHistory() {
+            stopHistorySpeech();
+            historyOverlay.classList.add('hidden');
+        }
+        // 朗读：优先 Piper（本地 TTS 服务，可后续接入）；当前用 Web Speech API 演示，
+        // 接入 Piper 后替换 speakText 实现即可（Piper: 免费/商用/MIT/本地部署/低占用）
+        function speakText(text) {
+            if (!('speechSynthesis' in window)) { alert('当前浏览器不支持朗读'); return; }
+            stopHistorySpeech();
+            var u = new SpeechSynthesisUtterance(text);
+            u.lang = 'zh-CN';
+            u.rate = 0.95;
+            u.onend = function() { _ttsSpeaking = false; historyStopBtn.classList.add('hidden'); historyReadBtn.classList.remove('hidden'); };
+            _ttsSpeaking = true;
+            historyStopBtn.classList.remove('hidden');
+            historyReadBtn.classList.add('hidden');
+            speechSynthesis.speak(u);
+        }
+        function stopHistorySpeech() {
+            if ('speechSynthesis' in window) speechSynthesis.cancel();
+            _ttsSpeaking = false;
+            historyStopBtn.classList.add('hidden');
+            historyReadBtn.classList.remove('hidden');
+        }
+
+        document.getElementById('dHistory').onclick = function() {
+            openHistory();
+        };
+        historyReadBtn.onclick = function() { speakText(HISTORY_TEXT); };
+
+        historyStopBtn.onclick = function() { stopHistorySpeech(); };
+        document.getElementById('historyClose').onclick = function() { closeHistory(); };
+        // 点击遮罩空白处关闭
+        historyOverlay.addEventListener('click', function(e) {
+            if (e.target === this) closeHistory();
+        });
+
+        document.getElementById('dBack').onclick = function() {
+            stopMusic();
+            detail.classList.add('hidden');
+            detail.classList.remove('fade-in');
+            listCard.classList.remove('hidden');
+        };
+
+        document.getElementById('dSelect').onclick = function() {
+            if (active) {
+                stopMusic();
+                alert('已选择：' + active.name + ' 作为起始（示例）');
+            }
+        };
+
+        document.getElementById('backLink').onclick = function() {
+            stopMusic();
+            alert('示例文件：返回启动器（正式版跳回 index.html）');
+        };
+
+        renderList();
+
+        console.log('✦ 完成：意识形态标签已改为弹性换行布局，宽度自适应文字，且点击可跳转');
+    </script>
+</body>
+</html>

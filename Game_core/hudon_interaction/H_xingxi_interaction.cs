@@ -1,4 +1,4 @@
-﻿// xingxi 星系互动
+// xingxi 星系互动
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -42,8 +42,23 @@ namespace TrueLanguage.Map.Hudon
         private bool _middleDragging;
         private int _clickStartX;
         private int _clickStartY;
+        private int _rightClickStartX;
+        private int _rightClickStartY;
+        private bool _pendingRightClick;
         private int _lastMouseX;
         private int _lastMouseY;
+
+        // 本帧拖拽位移标记（按下并移动 >0px；点击无位移不算）
+        // 平移拖拽（左/中键，移动相机焦点）与旋转拖拽（右键，调整视角角度）分开，
+        // 用于"移动才脱离跟随、旋转角度不脱离"。
+        private bool _draggedPanThisFrame;
+        private bool _draggedRotateThisFrame;
+
+        /// <summary>本帧是否发生了平移拖拽（左/中键按下并移动）—— 移动相机焦点</summary>
+        public bool DraggedPanThisFrame => _draggedPanThisFrame;
+
+        /// <summary>本帧是否发生了旋转拖拽（右键按下并移动）—— 调整视角角度</summary>
+        public bool DraggedRotateThisFrame => _draggedRotateThisFrame;
 
         // ===== 键盘状态（用于连续移动） =====
         private KeyboardState _currentKeyboard;
@@ -57,7 +72,7 @@ namespace TrueLanguage.Map.Hudon
         // 左键拖拽灵敏度系数（值越小越慢，0.35 约为原速度的 1/3）
         private const float LeftDragSensitivity = 0.35f;
         private const float MinDistance = 5f;
-        private const float MaxDistance = 5000f;
+        private const float MaxDistance = 200000f;   // 放大到可俯瞰整个星系/天体系统（行星轨道间距 4500 SAU，最远轨道约 16 万世界单位）
         private const float MinTilt = 0.05f;
         private const float MaxTilt = 1.4f;
 
@@ -111,7 +126,8 @@ namespace TrueLanguage.Map.Hudon
 
             var viewport = _graphics.GraphicsDevice.Viewport;
             float aspect = viewport.AspectRatio;
-            ProjectionMatrix = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, aspect, 0.1f, 20000f);
+            // 远平面 400000：相机拉远（最高 200000）也能看到整个星系/天体系统，不被裁剪
+            ProjectionMatrix = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, aspect, 0.1f, 400000f);
         }
 
         /// <summary>
@@ -172,6 +188,8 @@ namespace TrueLanguage.Map.Hudon
             var mouse = Mouse.GetState();
             _previousKeyboard = _currentKeyboard;
             _currentKeyboard = Keyboard.GetState();
+            _draggedPanThisFrame = false;      // 每帧重置
+            _draggedRotateThisFrame = false;
 
             // ========== 滚轮缩放（非线性） ==========
             int scrollDelta = mouse.ScrollWheelValue - _lastScrollWheelValue;
@@ -248,6 +266,7 @@ namespace TrueLanguage.Map.Hudon
                 {
                     int dx = mouse.X - _lastMouseX;
                     int dy = mouse.Y - _lastMouseY;
+                    if (dx != 0 || dy != 0) _draggedPanThisFrame = true;
                     // 使用专用的灵敏度系数（0.35 倍速）
                     CameraTarget += GetScreenToWorldPan(dx, dy, LeftDragSensitivity);
                 }
@@ -256,24 +275,27 @@ namespace TrueLanguage.Map.Hudon
             {
                 _leftDragging = false;
                 int dragDist = Math.Abs(mouse.X - _clickStartX) + Math.Abs(mouse.Y - _clickStartY);
-                if (dragDist < 6)
+                if (dragDist < 10)   // 放宽点击判定，避免点选单位时被误判成平移
                 {
                     clickX = mouse.X;
                     clickY = mouse.Y;
                 }
             }
 
-            // ========== 鼠标右键：旋转 ==========
+            // ========== 鼠标右键：旋转；右键短按(非拖拽)则登记为一次 RTS 指令点击 ==========
             if (rightDown)
             {
                 if (!_rightDragging)
                 {
                     _rightDragging = true;
+                    _rightClickStartX = mouse.X;
+                    _rightClickStartY = mouse.Y;
                 }
                 else
                 {
                     int dx = mouse.X - _lastMouseX;
                     int dy = mouse.Y - _lastMouseY;
+                    if (dx != 0 || dy != 0) _draggedRotateThisFrame = true;
                     OrbitAngle -= dx * 0.005f;
                     TiltAngle = MathHelper.Clamp(TiltAngle + dy * 0.003f, MinTilt, MaxTilt);
                 }
@@ -281,6 +303,9 @@ namespace TrueLanguage.Map.Hudon
             else if (_rightDragging)
             {
                 _rightDragging = false;
+                int dragDist = Math.Abs(mouse.X - _rightClickStartX) + Math.Abs(mouse.Y - _rightClickStartY);
+                if (dragDist < 10)
+                    _pendingRightClick = true;
             }
 
             // ========== 鼠标中键：平移（保留原速度） ==========
@@ -294,6 +319,7 @@ namespace TrueLanguage.Map.Hudon
                 {
                     int dx = mouse.X - _lastMouseX;
                     int dy = mouse.Y - _lastMouseY;
+                    if (dx != 0 || dy != 0) _draggedPanThisFrame = true;
                     CameraTarget += GetScreenToWorldPan(dx, dy, 1.0f);
                 }
             }
@@ -328,6 +354,18 @@ namespace TrueLanguage.Map.Hudon
         /// 是否正在拖拽（旋转或平移）
         /// </summary>
         public bool IsDragging => _leftDragging || _rightDragging || _middleDragging;
+
+        /// <summary>
+        /// 消费一次「右键短按」事件（RTS 下达移动指令用）。
+        /// 右键短按(移动<6像素)与右键拖拽(旋转相机)分开判定。
+        /// 返回 true 表示本帧有一条待处理的右键指令，读取后自动清除。
+        /// </summary>
+        public bool ConsumeRightClick()
+        {
+            bool v = _pendingRightClick;
+            _pendingRightClick = false;
+            return v;
+        }
 
         /// <summary>
         /// 执行悬停检测

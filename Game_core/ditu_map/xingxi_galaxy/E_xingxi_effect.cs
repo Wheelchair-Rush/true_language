@@ -41,7 +41,9 @@ namespace TrueLanguage.Map.Effects
         public void BuildHexLineBuffer(GraphicsDevice device, Dictionary<(int, int), HexData> hexGrid)
         {
             var verts = new List<VertexPositionColor>();
-            var color = new Color(70, 110, 170, 120);
+            var color = Color.White;   // 六边形边框：白色
+            // 线宽 0.25 SAU：1 SAU = 2/3 * _hexSize → 0.25 SAU = _hexSize / 6
+            float halfWidth = _hexSize / 12f;
 
             foreach (var kvp in hexGrid)
             {
@@ -53,14 +55,32 @@ namespace TrueLanguage.Map.Effects
                     float a2 = MathF.PI / 6f + (i + 1) * MathF.PI / 3f;
                     Vector3 p1 = c + new Vector3(MathF.Cos(a1) * _hexSize, 0f, MathF.Sin(a1) * _hexSize);
                     Vector3 p2 = c + new Vector3(MathF.Cos(a2) * _hexSize, 0f, MathF.Sin(a2) * _hexSize);
-                    verts.Add(new VertexPositionColor(p1, color));
-                    verts.Add(new VertexPositionColor(p2, color));
+                    // 宽线：边 p1→p2 展开成矩形条（2 三角形）
+                    AddThickLine(verts, p1, p2, halfWidth, color);
                 }
             }
 
             _hexLineVertexBuffer = new VertexBuffer(device, VertexPositionColor.VertexDeclaration, verts.Count, BufferUsage.None);
             _hexLineVertexBuffer.SetData(verts.ToArray());
-            _hexLinePrimitiveCount = verts.Count / 2;
+            _hexLinePrimitiveCount = verts.Count / 3;
+        }
+
+        /// <summary>宽线辅助：把线段 p1→p2 展开成矩形条（6 顶点 / 2 三角形）</summary>
+        private static void AddThickLine(List<VertexPositionColor> verts, Vector3 p1, Vector3 p2, float halfWidth, Color color)
+        {
+            Vector3 dir = p2 - p1;
+            float len = dir.Length();
+            if (len < 0.0001f) return;
+            dir /= len;
+            Vector3 normal = Vector3.Normalize(Vector3.Cross(dir, Vector3.Up));
+            Vector3 off = normal * halfWidth;
+            Vector3 a = p1 - off, b = p1 + off, c2 = p2 + off, d = p2 - off;
+            verts.Add(new VertexPositionColor(a, color));
+            verts.Add(new VertexPositionColor(b, color));
+            verts.Add(new VertexPositionColor(c2, color));
+            verts.Add(new VertexPositionColor(a, color));
+            verts.Add(new VertexPositionColor(c2, color));
+            verts.Add(new VertexPositionColor(d, color));
         }
 
         /// <summary>
@@ -115,7 +135,7 @@ namespace TrueLanguage.Map.Effects
             {
                 pass.Apply();
                 device.SetVertexBuffer(_hexLineVertexBuffer);
-                device.DrawPrimitives(PrimitiveType.LineList, 0, _hexLinePrimitiveCount);
+                device.DrawPrimitives(PrimitiveType.TriangleList, 0, _hexLinePrimitiveCount);
             }
         }
 
@@ -340,11 +360,15 @@ namespace TrueLanguage.Map.Effects
         }
 
         /// <summary>
-        /// 获取天体绘制半径（统一为一个大小，不再按类型区分）
+        /// 获取天体绘制半径。
+        /// 设计规范：六边形顶点到顶点距离 = 3 SAU（即 _hexHeight = 2*_hexSize = 3 SAU），
+        /// 恒星 = 1 SAU 直径（半径 0.5 SAU = _hexSize/3），黑洞(含事件视界) = 1 SAU 直径。
         /// </summary>
         public float GetCelestialBodyRadius(CelestialBodyType type)
         {
-            return _hexSize * 0.55f;
+            // 1 SAU 对应的世界单位 = 2*_hexSize / 3（因 3 SAU = 2*_hexSize）
+            float oneSau = _hexSize * 2f / 3f;
+            return oneSau * 0.5f;   // 半径 = 0.5 SAU（恒星/黑洞统一）
         }
 
         /// <summary>
@@ -391,18 +415,14 @@ namespace TrueLanguage.Map.Effects
                 if (hex.Bodies.Count == 0) continue;
                 CelestialBodyType type = hex.MainBody;
                 Color color = CelestialColors.GetColor(type);
+
+                // 黑洞由 BlackHoleRenderer（三吸积盘）单独绘制，这里跳过基础球避免双重绘制
+                if (type.IsBlackHole())
+                    continue;
+
                 float radius = GetCelestialBodyRadius(type);
                 DrawSphere3D(device, effect, hex.Center, radius, color);
-
-                // 恒星加光环
-                if (type.IsStar() && _solarRingBuffer != null)
-                {
-                    DrawRingEffect(device, effect, hex.Center, _solarRingBuffer, _solarRingPrimitiveCount);
-                }
-                else if (type.IsBlackHole() && _blackHoleRingBuffer != null)
-                {
-                    DrawRingEffect(device, effect, hex.Center, _blackHoleRingBuffer, _blackHoleRingPrimitiveCount);
-                }
+                // （恒星轨道线已按设计去掉）
             }
         }
 

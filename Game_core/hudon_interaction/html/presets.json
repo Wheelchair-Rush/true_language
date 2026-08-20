@@ -1,0 +1,68 @@
+[
+  {
+    "id": "earth",
+    "name": "地球文明",
+    "flag": "/flags/Earth_flag/International_Flag_of_Planet_Earth.svg",
+    "flagPath": "Earth_flag/International_Flag_of_Planet_Earth.SVG",
+    "music": "/music/ogg/Singing_and_a_Smile.ogg",
+    "musicName": "Singing and a Smile",
+    "intro": "人类的未来，理应是和平的、开放的、可持续的。这就是我们选择的道路。",
+    "entity": "地球文明",
+    "scale": "行星级",
+    "ideologies": [
+      "1-4-2-2",
+      "1-4-2-3",
+      "1-1-1-3",
+      "1-4-2",
+      "1-4-1-1"
+    ]
+  },
+  {
+    "id": "bluesun",
+    "name": "蓝阳帝国",
+    "flag": "/flags/otl_flag/kz.svg",
+    "flagPath": "otl_flag/kz.svg",
+    "music": "/music/ogg/Singing_and_a_Smile.ogg",
+    "musicName": "Singing and a Smile",
+    "intro": "在母星苍穹永远悬挂着一轮蔚蓝的太阳。帝国以绝对的秩序与工业力量征服了七片星区，每一座轨道熔炉都为战列舰队铸造舰体。蓝阳的意志不容违抗，秩序即自由。",
+    "entity": "蓝阳帝国",
+    "scale": "星系级",
+    "ideologies": [
+      "1-4-2",
+      "1-4-2-2",
+      "1-1-1-3"
+    ]
+  },
+  {
+    "id": "cedarunion",
+    "name": "雪松星盟",
+    "flag": "/flags/otl_flag/lb.svg",
+    "flagPath": "otl_flag/lb.svg",
+    "music": "",
+    "musicName": "",
+    "intro": "雪松星盟的文明根植于一颗被参天古木覆盖的绿星。盟邦不设皇帝，由各星球生态长老组成的议会在古老的雪松议会厅中裁决政事。他们相信智慧如树，需以千年为尺度生长。",
+    "entity": "雪松星盟",
+    "scale": "恒星系级",
+    "ideologies": [
+      "1-1-1-3",
+      "3-1-1",
+      "1-2-4"
+    ]
+  },
+  {
+    "id": "crescentfed",
+    "name": "星月联邦",
+    "flag": "/flags/otl_flag/tr.svg",
+    "flagPath": "otl_flag/tr.svg",
+    "music": "",
+    "musicName": "",
+    "intro": "星月联邦由流浪的星际商船氏族联合而成，新月与孤星是他们横渡星海的信标。联邦不设边界，只设航线；商船所至，即联邦疆域。契约、信用与航道安全高于一切。",
+    "entity": "星月联邦",
+    "scale": "星系级",
+    "ideologies": [
+      "2-1-1",
+      "2-2-3",
+      "1-4-2-3"
+    ]
+  }
+]

@@ -13,7 +13,7 @@ namespace Project1
     /// <summary>
     /// 3D游戏世界：Goldberg多面体地球
     /// </summary>
-    public class GameWorld
+    public class diqiu_earth
     {
         private GraphicsDeviceManager _graphics;
         private GoldbergPolyhedron _polyhedron;
@@ -89,7 +89,7 @@ namespace Project1
         private string _buildMessage = "";       // 造舰结果提示（如"资金不足"）
         private float _buildMessageTimer = 0f;   // 提示显示计时
 
-        public GameWorld(GraphicsDeviceManager graphics, Game game)
+        public diqiu_earth(GraphicsDeviceManager graphics, Game game)
         {
             _graphics = graphics;
         }

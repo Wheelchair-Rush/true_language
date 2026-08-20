@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang='zh'>
+<head>
+<meta charset='UTF-8'>
+<title>TrueLanguage 主菜单</title>
+<style>
+  /* ===== 黑白扁平风格（与预设国界面一致：无边框线条 UI） ===== */
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; }
+  body {
+    font-family:'Microsoft YaHei',sans-serif;
+    background:#070b14;
+    color:#ffffff;
+    display:flex;
+    align-items:center;
+    min-height:100vh;
+    overflow:hidden;
+  }
+
+  /* ===== 正中左侧：主菜单按钮区 ===== */
+  #menu {
+    margin-left: 18vw;          /* 正中偏左 */
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+  }
+  .menu-title {
+    font-size:34px;
+    font-weight:300;
+    letter-spacing:4px;
+    margin-bottom:26px;
+    color:#ffffff;
+  }
+  .menu-sub {
+    font-size:13px;
+    font-weight:300;
+    color:rgba(255,255,255,0.5);
+    margin-top:-14px;
+    margin-bottom:30px;
+    letter-spacing:1px;
+  }
+  .menu-btn {
+    background:transparent;     /* 无填充 */
+    border:none;                /* 无边框 */
+    color:#ffffff;
+    font-size:20px;
+    font-weight:300;
+    font-family:inherit;
+    text-align:left;
+    padding:10px 4px;
+    cursor:pointer;
+    letter-spacing:2px;
+    width:260px;
+    border-bottom:1px solid transparent;   /* 悬停时显示下划线线条 */
+    transition:border-color 0.2s, color 0.2s, padding-left 0.2s;
+  }
+  .menu-btn:hover {
+    border-bottom:1px solid #ffffff;
+    padding-left:12px;
+  }
+  .menu-btn:active { color:#888888; }
+
+  /* ===== 右下角提示 ===== */
+  #foot {
+    position:fixed;
+    right:20px;
+    bottom:14px;
+    font-size:12px;
+    color:rgba(255,255,255,0.35);
+    letter-spacing:1px;
+  }
+
+  /* ===== 游戏关闭横幅 ===== */
+  #offlineBar {
+    display:none;
+    position:fixed; top:0; left:0; right:0;
+    background:#1a1a1a;
+    color:#ffd0d0;
+    border-bottom:1px solid #ffffff;
+    text-align:center; padding:10px; font-size:14px; z-index:99;
+  }
+</style>
+<!-- 单例控制：游戏性页面同一时刻只允许一个存活（HTML 工具页不引入，可独立多开） -->
+<script src='/single.js'></script>
+</head>
+<body>
+<div id='offlineBar'>⚠ 游戏已关闭 —— 请重新启动游戏后刷新本页面</div>
+
+<!-- ===== 主菜单：正中左侧三个按钮 ===== -->
+<div id='menu'>
+  <div class='menu-title'>TrueLanguage</div>
+  <div class='menu-sub'>真实语言 · 文明模拟</div>
+  <button class='menu-btn' id='btnCampaign'>剧本战役</button>
+  <button class='menu-btn' id='btnCustom'>自定义场景</button>
+  <button class='menu-btn' id='btnLoad'>载入场景</button>
+</div>
+
+<div id='foot'>所有复杂功能已迁移至浏览器</div>
+
+<script>
+  // ===== 主菜单入口：跳转到各自独立页面 =====
+  document.getElementById('btnCampaign').onclick = () => { location.href = '/campaign.html'; };
+  document.getElementById('btnCustom').onclick  = () => { location.href = '/custom.html'; };
+  document.getElementById('btnLoad').onclick    = () => { location.href = '/load.html'; };
+
+  // ===== 心跳 + 游戏关闭检测 =====
+  const offlineBar = document.getElementById('offlineBar');
+  let failCount = 0;
+  let autoCloseTimer = null;
+
+  function tryAutoClosePage() {
+    if (autoCloseTimer) return;
+    offlineBar.textContent = '⚠ 游戏已关闭 —— 本页即将自动关闭…';
+    autoCloseTimer = setTimeout(() => {
+      window.close();
+      setTimeout(() => {
+        offlineBar.textContent = '⚠ 游戏已关闭 —— 浏览器阻止了自动关闭，请手动关闭本页';
+      }, 2000);
+    }, 2500);
+  }
+
+  async function poll() {
+    try {
+      const st = await (await fetch('/api/state')).json();
+      failCount = 0;
+      if (autoCloseTimer) { clearTimeout(autoCloseTimer); autoCloseTimer = null; }
+      offlineBar.style.display = 'none';
+      offlineBar.textContent = '⚠ 游戏已关闭 —— 请重新启动游戏后刷新本页面';
+    } catch (e) {
+      failCount++;
+      if (failCount >= 2) offlineBar.style.display = 'block';
+      if (failCount >= 8) tryAutoClosePage();
+    }
+  }
+
+  setInterval(() => { fetch('/api/ping').catch(() => {}); }, 2000);
+  setInterval(poll, 1000);
+  poll();
+</script>
+<script>
+// 开发热更新：轮询 /api/fs 文件时间戳，保存 html 后自动刷新（无需重启游戏）
+(function () {
+  var page = 'index.html';
+  var last = 0;
+  function tick() {
+    fetch('/api/fs?file=' + page + '&_=' + Date.now())
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) {
+          if (last && j.mtime !== last) {
+            var ae = document.activeElement;
+            var typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+            if (typing) { setTimeout(tick, 1200); return; } // 输入中：等输入完再刷
+            location.reload(); return;
+          }
+          last = j.mtime;
+        }
+        setTimeout(tick, 1200);
+      })
+      .catch(function () { setTimeout(tick, 3000); });
+  }
+  setTimeout(tick, 1500);
+})();
+</script>
+</body>
+</html>

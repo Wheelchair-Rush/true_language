@@ -12,7 +12,7 @@ namespace Project1
     /// 吸积盘分为正面（扁平）和背面1+背面2（有体积，受引力弯曲）
     /// 当俯视时三个面扁平，平视时背面张开最多90度模拟光线弯曲
     /// </summary>
-    public class BlackHoleScene
+    public class heidon_BlackHole
     {
         private GraphicsDeviceManager _graphics;
 
@@ -56,7 +56,7 @@ namespace Project1
         // 返回回调
         public Action OnBack;
 
-        public BlackHoleScene(GraphicsDeviceManager graphics, Game game)
+        public heidon_BlackHole(GraphicsDeviceManager graphics, Game game)
         {
             _graphics = graphics;
         }

@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang='zh'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>TrueLanguage 修改起始</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Microsoft YaHei', sans-serif;
+            background: #070b14;
+            color: #fff;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #page {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: radial-gradient(ellipse at 30% 50%, #111b2e 0%, #070b14 80%);
+        }
+
+        #page::before {
+            content: '';
+            position: absolute;
+            top: -30%;
+            right: -20%;
+            width: 80%;
+            height: 120%;
+            background: radial-gradient(ellipse, rgba(212, 168, 67, 0.04) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ===== 列表页 ===== */
+        #listCard {
+            position: relative;
+            z-index: 2;
+            max-width: 520px;
+            margin: 0 auto;
+            padding: 40px 48px 32px;
+            background: rgba(12, 18, 34, 0.72);
+            backdrop-filter: blur(20px) saturate(1.2);
+            -webkit-backdrop-filter: blur(20px) saturate(1.2);
+            border: 1px solid rgba(212, 168, 67, 0.20);
+            border-radius: 20px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(212, 168, 67, 0.05) inset;
+            top: 50%;
+            transform: translateY(-50%);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        #listCard.hidden {
+            opacity: 0;
+            transform: translateY(-50%) scale(0.96);
+            pointer-events: none;
+        }
+
+        #listCard h1 {
+            color: #d4a843;
+            font-size: 26px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-align: center;
+            margin-bottom: 2px;
+        }
+        #listCard .sub {
+            color: rgba(255, 255, 255, 0.45);
+            font-size: 13px;
+            font-weight: 300;
+            text-align: center;
+            letter-spacing: 1px;
+            margin-bottom: 28px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            padding-bottom: 18px;
+        }
+
+        #btns {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 380px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        #btns::-webkit-scrollbar {
+            width: 3px;
+        }
+        #btns::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 4px;
+        }
+        #btns::-webkit-scrollbar-thumb {
+            background: rgba(212, 168, 67, 0.3);
+            border-radius: 4px;
+        }
+
+        .presetBtn {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            width: 100%;
+            padding: 14px 20px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 400;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            text-align: left;
+        }
+        .presetBtn:hover {
+            background: rgba(212, 168, 67, 0.10);
+            border-color: rgba(212, 168, 67, 0.30);
+            transform: translateX(4px);
+            box-shadow: 0 4px 24px rgba(212, 168, 67, 0.06);
+        }
+        .presetBtn .pname {
+            flex: 1;
+            font-weight: 500;
+            letter-spacing: 0.3px;
+        }
+        .presetBtn .pscale {
+            font-size: 12px;
+            font-weight: 300;
+            color: rgba(255, 255, 255, 0.35);
+            letter-spacing: 0.5px;
+        }
+        .presetBtn .arrow {
+            color: rgba(212, 168, 67, 0.3);
+            font-size: 18px;
+            transition: transform 0.2s ease;
+        }
+        .presetBtn:hover .arrow {
+            transform: translateX(4px);
+            color: rgba(212, 168, 67, 0.7);
+        }
+
+        #backLink {
+            display: inline-block;
+            margin-top: 22px;
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 13px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: color 0.2s ease;
+            letter-spacing: 0.5px;
+            padding: 4px 0;
+        }
+        #backLink:hover {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        /* ===== 详情页 ===== */
+        #detail {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            background: #070b14;
+            overflow: hidden;
+        }
+        #detail.hidden {
+            display: none !important;
+        }
+
+        #flagWrap {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        #dFlag {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        #dShade {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            background: linear-gradient(to right,
+                    rgba(7, 11, 20, 0.96) 0%,
+                    rgba(7, 11, 20, 0.82) 18%,
+                    rgba(7, 11, 20, 0.50) 33%,
+                    rgba(7, 11, 20, 0.15) 50%,
+                    rgba(7, 11, 20, 0) 70%
+                );
+        }
+
+        #dText {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 48%;
+            height: 100%;
+            padding: 56px 40px 120px 48px;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            color: #ffffff;
+            pointer-events: none;
+        }
+        #dText .dbtns {
+            pointer-events: auto;
+        }
+
+        #dText h1 {
+            color: #ffffff;
+            font-size: 36px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+            line-height: 1.2;
+        }
+
+        #dText .intro {
+            color: rgba(255, 255, 255, 0.75);
+            font-size: 15px;
+            font-weight: 300;
+            line-height: 1.8;
+            max-width: 60%;
+            margin-bottom: 28px;
+            border-left: 2px solid rgba(212, 168, 67, 0.25);
+            padding-left: 18px;
+            margin-top: 2px;
+        }
+
+        #dText .info-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 18px;
+        }
+        #dText .info-item {
+            display: flex;
+            flex-direction: column;
+        }
+        #dText .info-item .label {
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+        #dText .info-item .value {
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 400;
+            margin-top: 2px;
+            letter-spacing: 0.3px;
+        }
+
+        /* ---- 意识形态标签：弹性换行，宽度自适应文字 ---- */
+        #dText .ideologies-wrap {
+            display: grid;
+            grid-template-columns: repeat(3, max-content);   /* 每行固定 3 个标签，宽度自适应内容 */
+            gap: 6px 10px;
+            margin-top: 6px;
+            max-width: 100%;
+            justify-content: start;
+        }
+        #dText .ideologies-wrap .tag {
+            white-space: nowrap;          /* 文字不换行，保持标签内文字完整 */
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 20px;          /* 保持圆角 */
+            padding: 4px 14px;
+            font-size: 11px;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.7);
+            letter-spacing: 0.3px;
+            text-align: center;
+            cursor: pointer;
+            transition: color 0.2s, background 0.2s, border-color 0.2s;
+            line-height: 1.4;
+            text-decoration: none;        /* 移除下划线 */
+            width: fit-content;           /* 宽度由内容决定（自适应文本宽度） */
+            flex: 0 0 auto;
+            pointer-events: auto;         /* ★ 关键修复：父级 #dText 是 pointer-events:none，
+                                             标签必须显式恢复，否则鼠标完全无法点击 */
+        }
+        #dText .ideologies-wrap .tag:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .dbtns {
+            position: absolute;
+            bottom: 44px;
+            left: 48px;
+            z-index: 4;
+            display: flex;
+            gap: 14px;
+            pointer-events: auto;
+        }
+        .dbtn {
+            background: transparent;
+            color: #ffffff;
+            border: none;
+            font-size: 26.6px;           /* 14px * 1.9 */
+            font-weight: 400;
+            font-family: inherit;
+            cursor: pointer;
+            pointer-events: auto;        /* ★ 父级 #dText pointer-events:none，按钮必须恢复 */
+            transition: background 0.25s ease, color 0.25s ease;
+            letter-spacing: 0.5px;
+            padding: 8px 16px;
+            border-radius: 0;
+        }
+        .dbtn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        #detail.fade-in {
+            animation: detailFadeIn 0.6s ease forwards;
+        }
+        @keyframes detailFadeIn {
+            0% { opacity: 0; transform: scale(1.02); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        #volBox {
+            position: fixed;
+            right: 16px;
+            bottom: 44px;
+            z-index: 100;
+            background: rgba(16, 22, 40, 0.6);
+            border-radius: 0;
+            padding: 4px 10px;
+            font-size: 26.6px;
+            color: #8fa3c8;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+            font-family: Consolas, monospace;
+            min-width: 60px;
+            text-align: center;
+            border: none;
+        }
+        #volBox:hover {
+            background: rgba(16, 22, 40, 0.9);
+        }
+        #volPct {
+            display: block;
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 820px) {
+            #listCard {
+                max-width: 92%;
+                padding: 32px 24px 28px;
+                top: 48%;
+                transform: translateY(-50%);
+            }
+            #listCard h1 { font-size: 22px; }
+            #dText {
+                width: 60%;
+                padding: 32px 24px 100px 28px;
+            }
+            #dText h1 { font-size: 28px; }
+            #dText .intro {
+                font-size: 13px;
+                padding-left: 14px;
+                max-width: 70%;
+            }
+            .dbtn { font-size: 22px; }
+            #volBox { font-size: 22px; bottom: 44px; }
+            .dbtns { left: 28px; bottom: 28px; flex-wrap: wrap; }
+        }
+
+        @media (max-width: 520px) {
+            #listCard { padding: 24px 16px 20px; }
+            #listCard h1 { font-size: 18px; }
+            .presetBtn { padding: 10px 14px; font-size: 13px; gap: 10px; }
+            #dText {
+                width: 70%;
+                padding: 24px 16px 90px 18px;
+            }
+            #dText h1 { font-size: 22px; }
+            #dText .intro {
+                font-size: 12px;
+                padding-left: 10px;
+                margin-bottom: 16px;
+                max-width: 80%;
+            }
+            .dbtn { font-size: 18px; }
+            #volBox { font-size: 18px; bottom: 44px; }
+            .dbtns { left: 18px; bottom: 20px; gap: 8px; }
+        }
+
+        .hidden { display: none !important; }
+
+        /* ============================================================
+           意识形态含义介绍面板（与实体历史同款：全屏遮罩、无卡片框、白字）
+        ============================================================ */
+        #ideologyModal {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: rgba(5, 8, 16, 0.82);   /* 与实体历史一致 */
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+        #ideologyModalCard {
+            max-width: 780px;                   /* 与历史文本一致 */
+            width: 100%;
+            max-height: 86vh;
+            overflow-y: auto;
+            color: #ffffff;
+        }
+        #ideoTitle {
+            font-size: 22px;
+            font-weight: 500;
+            color: #ffffff;
+            margin-bottom: 6px;
+            letter-spacing: 0.5px;
+        }
+        #ideoEn {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.55);
+            margin-bottom: 14px;
+            font-family: Consolas, monospace;
+        }
+        #ideoDesc {
+            font-size: 15px;
+            font-weight: 300;
+            line-height: 1.9;
+            color: rgba(255, 255, 255, 0.88);
+            white-space: pre-wrap;              /* 保留换行 */
+        }
+        #ideoLink {
+            display: block;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.55);
+            margin-top: 14px;
+            word-break: break-all;
+            text-decoration: underline;
+        }
+        #ideoBtns {
+            display: flex;
+            gap: 14px;
+            margin-top: 26px;
+        }
+        #ideoBtns button {
+            background: transparent;            /* 无填充无边框 */
+            border: none;
+            color: #ffffff;
+            padding: 10px 26px;
+            font-size: 14px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #ideoBtns button:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        /* ============================================================
+           实体历史阅读层：全屏覆盖，国旗变暗，文本居中
+        ============================================================ */
+        #historyOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            background: rgba(5, 8, 16, 0.82);   /* 半透明深色 → 国旗变暗 */
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+        #historyBody {
+            max-width: 780px;
+            width: 100%;
+            max-height: 86vh;
+            overflow-y: auto;
+            color: #ffffff;
+        }
+        #historyText {
+            font-size: 15px;              /* 与 .intro 一致 */
+            font-weight: 300;
+            line-height: 1.9;
+            color: rgba(255, 255, 255, 0.88);
+            white-space: pre-wrap;        /* 保留段落换行 */
+        }
+        #historyBtns {
+            display: flex;
+            gap: 14px;
+            margin-top: 26px;
+        }
+        #historyBtns button {
+            background: transparent;            /* 无填充无边框（与意识形态按钮一致） */
+            border: none;
+            color: #ffffff;
+            padding: 10px 26px;
+            font-size: 14px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #historyBtns button:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+    </style>
+<!-- 单例控制：游戏性页面同一时刻只允许一个存活（HTML 工具页不引入，可独立多开） -->
+<script src='/single.js'></script>
+</head>
+<body>
+
+    <div id='volBox' title='滚动调节音量，点击静音/恢复'>
+        <span id='volPct'>100%</span>
+    </div>
+
+    <div id='page'>
+        <div id='listCard'>
+            <h1>✦ 修改起始</h1>
+            <div id='btns'></div>
+            <button id='backLink'>← 返回启动器</button>
+        </div>
+
+        <div id='detail' class='hidden'>
+            <div id='flagWrap'><canvas id='dFlag'></canvas></div>
+            <div id='flagNote' class='hidden' style='color:#ff7a6a;font-size:13px;margin-bottom:10px;'></div>
+            <div id='dShade'></div>
+            <div id='dText'>
+                <h1 id='dName'></h1>
+                <p class='intro' id='dIntro'></p>
+
+                <div class='info-grid'>
+                    <div class='info-item'>
+                        <span class='label'>政治实体</span>
+                        <span class='value' id='dEntity'></span>
+                    </div>
+                    <div class='info-item'>
+                        <span class='label'>实体规模</span>
+                        <span class='value' id='dScale2'></span>
+                    </div>
+                </div>
+
+                <div class='info-item' style='margin-bottom:4px;'>
+                    <span class='label'>意识形态</span>
+                    <div class='ideologies-wrap' id='dIdeologies'></div>
+                </div>
+
+                <button class='dbtn' id='dHistory' style='margin-top:16px; align-self:flex-start;'>实体历史</button>
+
+                <div class='dbtns'>
+                    <button class='dbtn' id='dBack'>返回列表</button>
+                    <button class='dbtn confirm' id='dSelect'>作为起始</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 意识形态含义介绍面板（点击标签弹出，风格同实体历史） -->
+    <div id='ideologyModal' class='hidden'>
+        <div id='ideologyModalCard'>
+            <div id='ideoTitle'></div>
+            <div id='ideoEn'></div>
+            <div id='ideoDesc'></div>
+            <a id='ideoLink' target='_blank' rel='noopener'></a>
+            <div id='ideoBtns'>
+                <button id='ideoRead'>朗读</button>
+                <button id='ideoStop' class='hidden'>停止</button>
+                <button id='ideoClose'>关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 实体历史阅读层：全屏，国旗变暗 + 历史文本居中 -->
+    <div id='historyOverlay' class='hidden'>
+        <div id='historyBody'>
+            <div id='historyText'></div>
+            <div id='historyBtns'>
+                <button id='historyRead'>朗读</button>
+                <button id='historyStop' class='hidden'>停止</button>
+                <button id='historyClose'>关闭</button>
+            </div>
+        </div>
+    </div>
+
+
+<script>
+        // ================================================================
+        //  背景音乐：进入详情页播放预设音乐；滚轮调音量，点击静音/恢复
+        //  默认音量 20%（用户设定）
+        // ================================================================
+        var _audio = null;
+        var _currentMusic = '';
+        var volPct = document.getElementById('volPct');
+        var currentVolume = 0.2;        // 默认 20%
+        var savedVolume = 0.2;
+        var isMuted = false;
+        var _fadeRaf = null;            // 音量渐变帧
+
+        function updateVolDisplay() {
+            volPct.textContent = Math.round(currentVolume * 100) + '%';
+        }
+
+        function setVolume(val) {
+            val = Math.max(0, Math.min(1, val));
+            currentVolume = val;
+            cancelFade();               // 手动调音量时中断渐变
+            if (_audio) _audio.volume = val;
+            if (val === 0) { isMuted = true; }
+            else { isMuted = false; savedVolume = val; }
+            updateVolDisplay();
+        }
+
+        function toggleMute() {
+            if (isMuted) setVolume(savedVolume > 0 ? savedVolume : 0.5);
+            else { savedVolume = currentVolume; setVolume(0); }
+        }
+
+        // 音量渐变（进入/退出音乐用）：从当前音量线性过渡到 target，持续 ms
+        function fadeTo(target, ms, onDone) {
+            cancelFade();
+            if (!_audio) { if (onDone) onDone(); return; }
+            var start = _audio.volume;
+            var t0 = performance.now();
+            function step(now) {
+                if (!_audio) { if (onDone) onDone(); return; }
+                var k = Math.min(1, (now - t0) / ms);
+                _audio.volume = start + (target - start) * k;
+                if (k < 1) { _fadeRaf = requestAnimationFrame(step); }
+                else if (onDone) onDone();
+            }
+            _fadeRaf = requestAnimationFrame(step);
+        }
+        function cancelFade() {
+            if (_fadeRaf) { cancelAnimationFrame(_fadeRaf); _fadeRaf = null; }
+        }
+
+        function playMusic(path) {
+            if (_currentMusic === path) return;
+            stopMusic(true);            // 立即停旧曲（不渐变，避免两曲叠放）
+            if (!path) return;
+            _currentMusic = path;
+            _audio = new Audio();
+            _audio.src = path;
+            _audio.loop = true;         // 循环播放
+            _audio.volume = 0;          // 从 0 渐入
+            // 兜底：个别浏览器/引擎不遵守 loop 时，播完自动从头再放
+            _audio.addEventListener('ended', function() {
+                if (_currentMusic === path) _audio.play().catch(function() {});
+            });
+            _audio.play().catch(function() {});
+            fadeTo(currentVolume, 1500);    // 1.5 秒渐入到目标音量
+        }
+
+        function stopMusic(instant) {
+            var a = _audio;
+            if (!a) { _currentMusic = ''; return; }
+            var wasCurrent = _currentMusic;
+            _currentMusic = '';
+            if (instant) {
+                cancelFade();
+                a.pause(); a.src = ''; _audio = null;
+                return;
+            }
+            // 渐变退出：1 秒淡出后释放（保留 _audio 引用以便渐变收尾）
+            fadeTo(0, 1000, function() {
+                if (_audio === a) { _audio = null; }
+                try { a.pause(); a.src = ''; } catch (e) {}
+            });
+        }
+
+        var volBox = document.getElementById('volBox');
+        if (volBox) {
+            volBox.addEventListener('wheel', function(e) {
+                e.preventDefault();
+                var delta = e.deltaY > 0 ? -0.05 : 0.05;
+                setVolume(currentVolume + delta);
+            }, { passive: false });
+            volBox.addEventListener('click', function() { toggleMute(); });
+        }
+        setVolume(0.2);   // 启动即显示 20%
+
+        // ================================================================
+        var _flagRaf = null;
+        var _flagImg = null;          // 静态旗帜图（Blob 加载）
+        var _flagSvgText = '';
+        var _cloth = null;            // 布料网格状态（Verlet 物理）
+        var _diagDone = false;        // 诊断标志（首帧打印一次）
+        // 平滑随机风状态（全局，跨帧保持连续）
+        var _windSmooth = undefined;
+        var _windTarget = 0.9;
+        var _windRetargetAt = 0;
+
+        function startFlagWave(canvas, svgInner, viewBox) {
+            _flagSvgText = svgInner;
+            // 包成完整 SVG 文档（flagSvg 只有内部内容，缺 <svg> 根会导致 Blob 图片加载失败）
+            // ★ viewBox 用旗帜自身的坐标系 + slice 铺满：不同旗帜 viewBox 各异（如 tr=0 0 12 8、
+            //   kz=0 0 2000 1000），若统一硬编码会缩放错位/无法铺满界面。
+            var vb = viewBox || '-600 -400 1200 800';
+            var fullSvg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ' +
+                          'width="1200" height="800" viewBox="' + vb + '" preserveAspectRatio="xMidYMid slice">' + svgInner + '</svg>';
+            var blob = new Blob([fullSvg], { type: 'image/svg+xml' });
+            var url = URL.createObjectURL(blob);
+            var img = new Image();
+            var done = false;
+            function start() {
+                if (done) return; done = true;
+                _flagImg = img;
+                _cloth = null;
+                if (_flagRaf) cancelAnimationFrame(_flagRaf);
+                drawFlagWave(canvas);
+            }
+            img.onload = start;
+            img.onerror = function() {
+                // blob 加载失败（file:// 安全限制等）：用 data URI 重试
+                console.log('[旗帜] blob 加载失败，尝试 data URI…');
+                var dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fullSvg);
+                var img2 = new Image();
+                img2.onload = function() { _flagImg = img2; _cloth = null; if (_flagRaf) cancelAnimationFrame(_flagRaf); drawFlagWave(canvas); };
+                img2.onerror = function() { console.log('[旗帜] data URI 也失败'); };
+                img2.src = dataUrl;
+            };
+            img.src = url;
+        }
+
+        // ================================================================
+        //  物理布料 + 2D 逐段渲染（主循环）
+        //  风：恒定偏置（永远有风）+ 主风（可调频率）+ 湍流
+        // ================================================================
+        function drawFlagWave(canvas) {
+            var wrap = document.getElementById('flagWrap');
+            var W = wrap.clientWidth || window.innerWidth;
+            var H = wrap.clientHeight || window.innerHeight;
+            var dpr = window.devicePixelRatio || 1;
+            if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+                canvas.width = Math.round(W * dpr);
+                canvas.height = Math.round(H * dpr);
+            }
+            // 窗口/浏览器缩放尺寸变化 → 重建布料网格（旧网格按旧尺寸铺放，会不再占满屏幕）
+            if (_cloth && (_cloth.W !== W || _cloth.H !== H)) {
+                _cloth = null;
+                _diagDone = false;
+            }
+
+            // 诊断（首帧打印一次）：确认旗帜是否加载、尺寸
+            if (!_diagDone) {
+                _diagDone = true;
+                console.log('[旗帜] _flagImg =', _flagImg, ' WxH =', W, 'x', H,
+                    ' 尺寸 =', _flagImg ? (_flagImg.width + 'x' + _flagImg.height) : '未加载');
+            }
+
+            if (!_flagImg) return;
+
+            // ---- 物理网格（经典 32×20：轻量、稳定） ----
+            var cols = 32, rows = 20;
+            var iw = _flagImg.width || 1200, ih = _flagImg.height || 800;
+            var scale = Math.max(W / iw, H / ih);
+            var dw = iw * scale, dh = ih * scale;
+            var dx0 = (W - dw) / 2, dy0 = (H - dh) / 2;
+            var cellW = dw / (cols - 1), cellH = dh / (rows - 1);
+
+            if (!_cloth) {
+                _cloth = { px: [], py: [], ox: [], oy: [], fixed: [] };
+                for (var r = 0; r < rows; r++) {
+                    for (var c = 0; c < cols; c++) {
+                        _cloth.px.push(dx0 + c * cellW);
+                        _cloth.py.push(dy0 + r * cellH);
+                        _cloth.ox.push(dx0 + c * cellW);
+                        _cloth.oy.push(dy0 + r * cellH);
+                        _cloth.fixed.push(c === 0);
+                    }
+                }
+                _cloth.cols = cols; _cloth.rows = rows;
+                _cloth.cellW = cellW; _cloth.cellH = cellH;
+                _cloth.dx0 = dx0; _cloth.dy0 = dy0;
+                _cloth.W = W; _cloth.H = H;   // 记录创建时的屏幕尺寸（变化时重建）
+            }
+
+            var PX = _cloth.px, PY = _cloth.py, OX = _cloth.ox, OY = _cloth.oy, FX = _cloth.fixed;
+
+            // ---- 物理参数（经典 Verlet 手感：挺而不僵，稳定） ----
+            var dt = 0.9;          // 积分步长
+            var damp = 0.94;       // 布料韧性（经典值）
+            var grav = 0.0;       // 轻重力（垂坠感，不砸地）
+            // 风：平滑随机游走（连续、不规律、有持续推力）
+            var t = Date.now() * 0.001;
+            if (_windSmooth === undefined) {
+                _windSmooth = 0.7;
+                _windTarget = 0.7;
+                _windRetargetAt = 0;
+            }
+            if (t >= _windRetargetAt) {
+                _windTarget = 0.4 + Math.random() * 0.9;
+                _windRetargetAt = t + 0.8 + Math.random() * 1.4;
+            }
+            _windSmooth += (_windTarget - _windSmooth) * 0.05;
+            var wind = (_windSmooth * 100 + 8 * Math.sin(t * 5.0) + 5 * Math.sin(t * 9.0 + 1.3)) / 100;
+
+            // ---- Verlet 积分（经典简单版：风沿 x，重力沿 y） ----
+            for (var i = 0; i < PX.length; i++) {
+                if (FX[i]) continue;
+                var vx = (PX[i] - OX[i]) * damp;
+                var vy = (PY[i] - OY[i]) * damp;
+                OX[i] = PX[i]; OY[i] = PY[i];
+                // 风力沿 x（右），随 y 位置略有差异产生扭曲感
+                PX[i] += vx + wind * dt * (0.7 + 0.3 * Math.sin(PY[i] * 0.01));
+                PY[i] += vy + grav * dt;
+            }
+
+            // ---- 约束迭代（4 次：经典挺度） ----
+            function idx(r, c) { return r * _cloth.cols + c; }
+            for (var it = 0; it < 4; it++) {
+                for (var r = 0; r < _cloth.rows; r++) {
+                    for (var c = 0; c < _cloth.cols - 1; c++) {
+                        var a = idx(r, c), b = idx(r, c + 1);
+                        if (FX[a] && FX[b]) continue;
+                        var dx = PX[b] - PX[a], dy = PY[b] - PY[a];
+                        var dist = Math.sqrt(dx * dx + dy * dy) || 0.001;
+                        var diff = (dist - _cloth.cellW) / dist;
+                        var mx = dx * diff * 0.5, my = dy * diff * 0.5;
+                        if (!FX[a]) { PX[a] += mx; PY[a] += my; }
+                        if (!FX[b]) { PX[b] -= mx; PY[b] -= my; }
+                    }
+                }
+                for (var r = 0; r < _cloth.rows - 1; r++) {
+                    for (var c = 0; c < _cloth.cols; c++) {
+                        var a = idx(r, c), b = idx(r + 1, c);
+                        if (FX[a] && FX[b]) continue;
+                        var dx = PX[b] - PX[a], dy = PY[b] - PY[a];
+                        var dist = Math.sqrt(dx * dx + dy * dy) || 0.001;
+                        var diff = (dist - _cloth.cellH) / dist;
+                        var mx = dx * diff * 0.5, my = dy * diff * 0.5;
+                        if (!FX[a]) { PX[a] += mx; PY[a] += my; }
+                        if (!FX[b]) { PX[b] -= mx; PY[b] -= my; }
+                    }
+                }
+            }
+
+            // ---- CPU 计算表面法线（heightfield：相邻节点高度差 → 法线） ----
+            // 纯 WebGL1 原生，必定编译成功；阴影 = 漫反射（波峰亮、波谷暗）
+            if (!_cloth.nx) {
+                _cloth.nx = new Float32Array(PX.length);
+                _cloth.ny = new Float32Array(PX.length);
+                _cloth.nz = new Float32Array(PX.length);
+            }
+            var NX = _cloth.nx, NY = _cloth.ny, NZ = _cloth.nz;
+            for (var r = 0; r < _cloth.rows; r++) {
+                for (var c = 0; c < _cloth.cols; c++) {
+                    var i = idx(r, c);
+                    var cR = Math.min(c + 1, _cloth.cols - 1);
+                    var cL = Math.max(c - 1, 0);
+                    var rD = Math.min(r + 1, _cloth.rows - 1);
+                    var rU = Math.max(r - 1, 0);
+                    var dhx = (PY[idx(r, cR)] - PY[idx(r, cL)]) / Math.max(1, (cR - cL) * cellW);
+                    var dhy = (PY[idx(rD, c)] - PY[idx(rU, c)]) / Math.max(1, (rD - rU) * cellH);
+                    var gx = -dhx * 8.0;
+                    var gy = -dhy * 8.0;
+                    var inv = 1.0 / Math.sqrt(gx * gx + gy * gy + 1.0);
+                    NX[i] = gx * inv;
+                    NY[i] = gy * inv;
+                    NZ[i] = inv;
+                }
+            }
+
+            // ---- 渲染：WebGL 离屏优先（物理 + GPU 平滑无线框），失败自动回退 2D ----
+            if (!renderClothGL2(canvas, W, H, dpr)) {
+                renderCloth2D(canvas, W, H, dpr);
+            }
+
+            _flagRaf = requestAnimationFrame(function() { drawFlagWave(canvas); });
+        }
+
+        // ================================================================
+        //  WebGL 离屏布料渲染（零线框）：渲染到独立 offscreen canvas，
+        //  再把结果 drawImage 到主 canvas（主 canvas 始终是 2d → 永不黑屏）。
+        //  WebGL 不可用/失败时返回 false，调用方回退 2D 逐段绘制。
+        // ================================================================
+        var _glOff = null, _glProg2 = null, _glBuf2 = null, _glIdx2 = null, _glTex2 = null;
+        var _glVerts2 = null, _glIdxArr2 = null, _glOffReady = false;
+        var _glOffCanvas = null, _glTexImg = null;
+        var _glCols2 = 0, _glRows2 = 0;
+
+        function initWebGL2() {
+            if (_glOff) return true;
+            try {
+                // 离屏 canvas（不占 DOM，不影响主 canvas 的 2d context）
+                _glOffCanvas = document.createElement('canvas');
+                // ★ preserveDrawingBuffer: true —— 关键！
+                // WebGL 默认渲染后清空后备缓冲，drawImage 读离屏 canvas 会得到空白（黑色）。
+                // 设为 true 保留渲染结果，才能把 WebGL 画面贴到主 canvas。
+                _glOff = _glOffCanvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true })
+                          || _glOffCanvas.getContext('experimental-webgl', { preserveDrawingBuffer: true });
+                if (!_glOff) return false;
+            } catch (e) { return false; }
+
+            var vsSrc = [
+                'attribute vec2 aPos;', 'attribute vec2 aUV;', 'attribute vec3 aN;',
+                'varying vec2 vUV;', 'varying vec3 vN;',
+                'void main(){ vUV = aUV; vN = aN; gl_Position = vec4(aPos, 0.0, 1.0); }'
+            ].join('\n');
+            var fsSrc = [
+                'precision mediump float;',
+                'varying vec2 vUV;', 'varying vec3 vN;',
+                'uniform sampler2D uTex;',
+                'void main(){',
+                '  vec4 c = texture2D(uTex, vUV);',
+                // CPU 算好的表面法线（已归一化）→ 与固定光源漫反射 → 真实阴影
+                '  vec3 n = normalize(vN);',
+                '  vec3 light = normalize(vec3(-0.6, -0.8, 0.8));',
+                '  float diff = max(dot(n, light), 0.0);',
+                '  float shade = 0.45 + 0.75 * diff;',
+                '  gl_FragColor = vec4(c.rgb * shade, 1.0);',
+                '}'
+            ].join('\n');
+            _glProg2 = compileShaderGL(_glOff, vsSrc, fsSrc);
+            if (!_glProg2) return false;
+
+            _glOff.useProgram(_glProg2);
+            _glBuf2 = _glOff.createBuffer();
+            _glIdx2 = _glOff.createBuffer();
+            _glTex2 = _glOff.createTexture();
+            // ★ 必须先 bindTexture 再设参数，否则 texParameteri 报 INVALID_OPERATION
+            //   （no texture bound to target）→ 纹理参数全失效 → 渲染黑屏
+            _glOff.bindTexture(_glOff.TEXTURE_2D, _glTex2);
+            _glOff.pixelStorei(_glOff.UNPACK_FLIP_Y_WEBGL, 1);
+            _glOff.pixelStorei(_glOff.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+            _glOff.texParameteri(_glOff.TEXTURE_2D, _glOff.TEXTURE_MIN_FILTER, _glOff.LINEAR);
+            _glOff.texParameteri(_glOff.TEXTURE_2D, _glOff.TEXTURE_MAG_FILTER, _glOff.LINEAR);
+            _glOff.texParameteri(_glOff.TEXTURE_2D, _glOff.TEXTURE_WRAP_S, _glOff.CLAMP_TO_EDGE);
+            _glOff.texParameteri(_glOff.TEXTURE_2D, _glOff.TEXTURE_WRAP_T, _glOff.CLAMP_TO_EDGE);
+            return true;
+        }
+
+        function compileShaderGL(gl, vsSrc, fsSrc) {
+            function sh(type, src) {
+                var s = gl.createShader(type);
+                gl.shaderSource(s, src);
+                gl.compileShader(s);
+                return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+            }
+            var vs = sh(gl.VERTEX_SHADER, vsSrc), fs = sh(gl.FRAGMENT_SHADER, fsSrc);
+            if (!vs || !fs) return null;
+            var p = gl.createProgram();
+            gl.attachShader(p, vs); gl.attachShader(p, fs);
+            gl.linkProgram(p);
+            return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
+        }
+
+        function uploadClothMeshGL(gl, cols, rows) {
+            // 每顶点 7 float：x, y, u, v, nx, ny, nz（法线，供漫反射阴影）
+            var vertCount = (cols - 1) * (rows - 1) * 4;
+            _glVerts2 = new Float32Array(vertCount * 7);
+            var idx = new Uint16Array((cols - 1) * (rows - 1) * 6);
+            var n = 0;
+            for (var r = 0; r < rows - 1; r++) {
+                for (var c = 0; c < cols - 1; c++) {
+                    var u0 = c / (cols - 1), v0 = r / (rows - 1);
+                    var u1 = (c + 1) / (cols - 1), v1 = (r + 1) / (rows - 1);
+                    var base = (r * (cols - 1) + c) * 4;
+                    _glVerts2[base * 7 + 2] = u0; _glVerts2[base * 7 + 3] = v0;
+                    _glVerts2[(base + 1) * 7 + 2] = u1; _glVerts2[(base + 1) * 7 + 3] = v0;
+                    _glVerts2[(base + 2) * 7 + 2] = u1; _glVerts2[(base + 2) * 7 + 3] = v1;
+                    _glVerts2[(base + 3) * 7 + 2] = u0; _glVerts2[(base + 3) * 7 + 3] = v1;
+                    idx[n++] = base; idx[n++] = base + 1; idx[n++] = base + 2;
+                    idx[n++] = base; idx[n++] = base + 2; idx[n++] = base + 3;
+                }
+            }
+            _glIdxArr2 = idx;
+            gl.bindBuffer(gl.ARRAY_BUFFER, _glBuf2);
+            gl.bufferData(gl.ARRAY_BUFFER, _glVerts2, gl.DYNAMIC_DRAW);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _glIdx2);
+            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+            var aPos = gl.getAttribLocation(_glProg2, 'aPos');
+            var aUV = gl.getAttribLocation(_glProg2, 'aUV');
+            var aN = gl.getAttribLocation(_glProg2, 'aN');
+            gl.enableVertexAttribArray(aPos);
+            gl.enableVertexAttribArray(aUV);
+            gl.enableVertexAttribArray(aN);
+            gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 28, 0);
+            gl.vertexAttribPointer(aUV, 2, gl.FLOAT, false, 28, 8);
+            gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 28, 16);
+            _glOffReady = true;
+        }
+
+        // 返回 true = WebGL 渲染成功（已把结果贴到主 canvas）；false = 失败，调用方回退 2D
+        function renderClothGL2(canvas, W, H, dpr) {
+            try {
+                if (!_flagImg || !_cloth) return false;
+                if (!initWebGL2()) return false;
+
+                var gl = _glOff;
+                var cols = _cloth.cols, rows = _cloth.rows;
+
+                // 纹理：旗帜 → 离屏 2D canvas → WebGL 纹理（可靠）
+                if (_glTexImg !== _flagImg) {
+                    var iw = _flagImg.width || 1200, ih = _flagImg.height || 800;
+                    var off2d = document.createElement('canvas');
+                    off2d.width = iw; off2d.height = ih;
+                    var octx = off2d.getContext('2d');
+                    octx.drawImage(_flagImg, 0, 0, iw, ih);
+                    gl.bindTexture(gl.TEXTURE_2D, _glTex2);
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, off2d);
+                    _glTexImg = _flagImg;
+                }
+
+                if (!_glOffReady || _glCols2 !== cols || _glRows2 !== rows) {
+                    uploadClothMeshGL(gl, cols, rows);
+                    _glCols2 = cols; _glRows2 = rows;
+                }
+
+                // 离屏 canvas 尺寸 = 主 canvas 物理像素
+                var pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+                if (_glOffCanvas.width !== pw || _glOffCanvas.height !== ph) {
+                    _glOffCanvas.width = pw; _glOffCanvas.height = ph;
+                }
+
+                gl.viewport(0, 0, pw, ph);
+                gl.clearColor(0, 0, 0, 0);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+                gl.useProgram(_glProg2);
+
+                // 更新顶点位置（NDC）+ 法线（CPU 算好）
+                var PX = _cloth.px, PY = _cloth.py;
+                var NX = _cloth.nx, NY = _cloth.ny, NZ = _cloth.nz;
+                for (var r = 0; r < rows - 1; r++) {
+                    for (var c = 0; c < cols - 1; c++) {
+                        var base = (r * (cols - 1) + c) * 4;
+                        var p00 = r * cols + c, p10 = r * cols + c + 1;
+                        var p11 = (r + 1) * cols + c + 1, p01 = (r + 1) * cols + c;
+                        _glVerts2[base * 7] = PX[p00] / W * 2 - 1;     _glVerts2[base * 7 + 1] = -(PY[p00] / H * 2 - 1);
+                        _glVerts2[(base + 1) * 7] = PX[p10] / W * 2 - 1; _glVerts2[(base + 1) * 7 + 1] = -(PY[p10] / H * 2 - 1);
+                        _glVerts2[(base + 2) * 7] = PX[p11] / W * 2 - 1; _glVerts2[(base + 2) * 7 + 1] = -(PY[p11] / H * 2 - 1);
+                        _glVerts2[(base + 3) * 7] = PX[p01] / W * 2 - 1; _glVerts2[(base + 3) * 7 + 1] = -(PY[p01] / H * 2 - 1);
+                        // 法线（CPU 算好的归一化法线）
+                        _glVerts2[base * 7 + 4] = NX[p00]; _glVerts2[base * 7 + 5] = NY[p00]; _glVerts2[base * 7 + 6] = NZ[p00];
+                        _glVerts2[(base + 1) * 7 + 4] = NX[p10]; _glVerts2[(base + 1) * 7 + 5] = NY[p10]; _glVerts2[(base + 1) * 7 + 6] = NZ[p10];
+                        _glVerts2[(base + 2) * 7 + 4] = NX[p11]; _glVerts2[(base + 2) * 7 + 5] = NY[p11]; _glVerts2[(base + 2) * 7 + 6] = NZ[p11];
+                        _glVerts2[(base + 3) * 7 + 4] = NX[p01]; _glVerts2[(base + 3) * 7 + 5] = NY[p01]; _glVerts2[(base + 3) * 7 + 6] = NZ[p01];
+                    }
+                }
+                gl.bindBuffer(gl.ARRAY_BUFFER, _glBuf2);
+                gl.bufferSubData(gl.ARRAY_BUFFER, 0, _glVerts2);
+                gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _glIdx2);
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, _glTex2);
+                gl.uniform1i(gl.getUniformLocation(_glProg2, 'uTex'), 0);
+                gl.drawElements(gl.TRIANGLES, _glIdxArr2.length, gl.UNSIGNED_SHORT, 0);
+
+                // 离屏结果贴到主 canvas（2d context）
+                var ctx = canvas.getContext('2d');
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.clearRect(0, 0, W, H);
+                ctx.drawImage(_glOffCanvas, 0, 0, W, H);
+                return true;
+            } catch (e) {
+                return false;   // 任何异常 → 回退 2D，永不黑屏
+            }
+        }
+
+        // ================================================================
+        //  2D 逐段布料绘制：不 clip、连续矩形段 → 无接缝、无黑色、无 WebGL 依赖
+        //  每个网格单元画一个矩形（源图对应区域 → 目标变形位置），相邻段共享边，
+        //  矩形间没有间隙 → 无线框；物理网格（Verlet）驱动顶点位置 → 真实布料。
+        // ================================================================
+        function renderCloth2D(canvas, W, H, dpr) {
+            var ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, W, H);
+            if (!_flagImg || !_cloth) return;
+
+            var cols = _cloth.cols, rows = _cloth.rows;
+            var iw = _flagImg.width || 1200, ih = _flagImg.height || 800;
+            var scale = Math.max(W / iw, H / ih);
+            var dw = iw * scale, dh = ih * scale;
+            var dx0 = (W - dw) / 2, dy0 = (H - dh) / 2;
+
+            // 每网格单元：源矩形（整图对应区域）→ 目标矩形（物理节点位置）
+            // 目标矩形的四边由 4 个节点位置近似（取平均），连续绘制无缝隙
+            for (var r = 0; r < rows - 1; r++) {
+                for (var c = 0; c < cols - 1; c++) {
+                    var p00 = r * cols + c, p10 = r * cols + c + 1;
+                    var p11 = (r + 1) * cols + c + 1, p01 = (r + 1) * cols + c;
+
+                    // 源矩形（整图 UV）
+                    var u0 = c * iw / (cols - 1), v0 = r * ih / (rows - 1);
+                    var u1 = (c + 1) * iw / (cols - 1), v1 = (r + 1) * ih / (rows - 1);
+
+                    // 目标矩形边界：由四个节点插值（中心加权，避免接缝）
+                    var xL = Math.min(_cloth.px[p00], _cloth.px[p01]);
+                    var xR = Math.max(_cloth.px[p10], _cloth.px[p11]);
+                    var yT = Math.min(_cloth.py[p00], _cloth.py[p10]);
+                    var yB = Math.max(_cloth.py[p01], _cloth.py[p11]);
+
+                    // 矩形宽高至少 1px（防止变形后塌缩成 0 宽产生缝）
+                    var wRect = Math.max(1, xR - xL);
+                    var hRect = Math.max(1, yB - yT);
+
+                    ctx.drawImage(_flagImg,
+                        u0, v0, u1 - u0, v1 - v0,
+                        xL, yT, wRect, hRect);
+                }
+            }
+        }
+
+        // ================================================================
+
+  // ===== 数据加载（/api/presets + /api/ideologies）与逻辑 =====
+  let PRESETS = [];
+  let IDEO_DB = [];          // 意识形态数据库（主义主义 ideologies.json）
+  let activePreset = null;
+  // 从自定义场景点旗帜直达：/presets.html?preset=<id>（跳过列表页）
+  let directPresetId = new URLSearchParams(location.search).get('preset') || null;
+  const listCard = document.getElementById('listCard');
+  const detail = document.getElementById('detail');
+  const btns = document.getElementById('btns');
+
+  async function load() {
+    try {
+      const resp = await fetch('/api/presets');
+      const data = await resp.json();
+      if (Array.isArray(data)) PRESETS = data;
+    } catch (e) {}
+    try {
+      const resp = await fetch('/api/ideologies');
+      const data = await resp.json();
+      if (Array.isArray(data)) IDEO_DB = data;
+    } catch (e) {}
+    // 直达模式：不渲染列表，直接进入对应预设国详情页
+    if (directPresetId) {
+      const hit = PRESETS.find(p => p.id === directPresetId) || null;
+      if (hit) {
+        listCard.classList.add('hidden');
+        detail.classList.remove('hidden');
+        document.getElementById('dBack').textContent = '返回自定义场景';
+        showDetail(hit);
+        return;
+      }
+      directPresetId = null;   // id 不匹配 → 回退到列表
+    }
+    renderList();
+  }
+
+  // 在意识形态数据库中查找：优先按编号（如 "1-1-1-3"），其次按名字
+  function findIdeology(name) {
+    if (!name) return null;
+    const m = String(name).match(/^\(?([\d\-]+)\)?\s*(.*)$/);
+    let hit = null;
+    if (m && m[1]) hit = IDEO_DB.find(e => e.id === m[1]) || null;
+    if (!hit) {
+      const bare = (m && m[2]) ? m[2].trim() : String(name).trim();
+      hit = IDEO_DB.find(e => e.name === bare) || null;
+    }
+    return hit;
+  }
+
+  function renderList() {
+    btns.innerHTML = '';
+    PRESETS.forEach(p => {
+      const b = document.createElement('button');
+      b.className = 'presetBtn';
+      const span = document.createElement('span');
+      span.textContent = p.name + '（' + p.scale + '）';
+      b.appendChild(span);
+      b.onclick = () => showDetail(p);
+      btns.appendChild(b);
+    });
+    if (PRESETS.length === 0) {
+      const none = document.createElement('p');
+      none.style.color = '#ff7a6a';
+      none.textContent = '暂无预设国家';
+      btns.appendChild(none);
+    }
+  }
+
+  function showDetail(p) {
+    activePreset = p;
+    listCard.classList.add('hidden');
+    detail.classList.remove('hidden');
+    // 作为起始按钮：若该预设已是当前起始，直接显示已选文字（只改文本，不改边框）
+    const dSel = document.getElementById('dSelect');
+    let saved = null;
+    try { saved = localStorage.getItem('tl_preset_nation'); } catch (e) {}
+    dSel.textContent = (saved === p.name) ? '已作为起始' : '作为起始';
+    // 背景音乐：进入详情页播放该预设的音乐（音量默认 20%）
+    playMusic(p.music);
+    // 动态旗帜：一律从文件读取（/flags/... 由游戏服务器提供；不内置 SVG）
+    var wrap = document.getElementById('flagWrap');
+    var flagCanvas = document.getElementById('dFlag');
+    if (p.flag) {
+      wrap.style.display = 'flex';
+      fetch(p.flag).then(r => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      }).then(text => {
+        var inner = text.replace(/<\?xml[^>]*\?>/g,'').replace(/<svg[^>]*>/i,'').replace(/<\/svg>/i,'');
+        // ★ 解析旗帜自身的 viewBox（各旗帜长宽/坐标系不同），保证铺满整个界面
+        var vbMatch = text.match(/viewBox\s*=\s*["']([^"']+)["']/i);
+        startFlagWave(flagCanvas, inner, vbMatch ? vbMatch[1] : null);
+      }).catch(() => {
+        // 文件读取失败（如 file:// 直开、服务器未运行）：隐藏旗帜并提示
+        wrap.style.display = 'none';
+        var note = document.getElementById('flagNote');
+        if (note) { note.style.display = 'block'; note.textContent = '旗帜文件加载失败：' + p.flag; }
+      });
+    } else {
+      wrap.style.display = 'none';
+    }
+    document.getElementById('dName').textContent = p.name;
+    document.getElementById('dIntro').textContent = p.intro;
+    document.getElementById('dEntity').textContent = p.entity;
+    document.getElementById('dScale2').textContent = p.scale;
+    const idg = document.getElementById('dIdeologies');
+    idg.innerHTML = '';
+    (p.ideologies || []).forEach(it => {
+      // 兼容三种数据：纯编号字符串（"1-4-2-3"）、带编号的名字（"1-4-2-3 环保主义"）、对象 {name,desc}
+      const rawName = typeof it === 'string' ? it : it.name;
+      const hit = findIdeology(rawName);
+      // 标签文字：数据库命中用数据库名（编号引用时显示正式名），否则用原始名
+      const label = (hit && hit.name && /^[\d\-]+$/.test(rawName.trim())) ? hit.name : rawName;
+      const el = document.createElement('button');
+      el.className = 'tag';
+      el.type = 'button';
+      el.textContent = label;
+      el.onclick = () => showIdeologyInfo(rawName, typeof it === 'object' ? (it.desc || '') : '');
+      idg.appendChild(el);
+    });
+  }
+
+  function showIdeologyInfo(name, inlineDesc) {
+    const hit = findIdeology(name);
+    const desc = (hit && hit.desc) ? hit.desc : (inlineDesc || '');
+    const en = hit && hit.en ? hit.en : '';
+    const link = hit && hit.link ? hit.link : '';
+    _ideoText = desc;                       // 朗读内容 = 简介（无内容则无朗读）
+    document.getElementById('ideoTitle').textContent = name;
+    const enEl = document.getElementById('ideoEn');
+    enEl.textContent = en;
+    enEl.style.display = en ? 'block' : 'none';
+    const descEl = document.getElementById('ideoDesc');
+    if (desc) {
+      descEl.textContent = desc;
+      descEl.style.display = 'block';   // 有内容 → 显示简介
+    } else {
+      descEl.textContent = '';
+      descEl.style.display = 'none';    // 没有内容的意识形态不写简介
+    }
+    const linkEl = document.getElementById('ideoLink');
+    if (link) {
+      linkEl.href = link;
+      linkEl.textContent = link;
+      linkEl.style.display = 'block';
+    } else {
+      linkEl.href = '';
+      linkEl.textContent = '';
+      linkEl.style.display = 'none';
+    }
+    stopIdeoSpeech();
+    // 有简介才能朗读；无内容时隐藏朗读/停止按钮
+    const readBtn = document.getElementById('ideoRead');
+    const stopBtn = document.getElementById('ideoStop');
+    if (desc) {
+      readBtn.style.display = 'block';
+      readBtn.classList.remove('hidden');
+      stopBtn.classList.add('hidden');
+    } else {
+      readBtn.style.display = 'none';
+      stopBtn.style.display = 'none';
+    }
+    document.getElementById('ideologyModal').classList.remove('hidden');
+  }
+
+  // 意识形态朗读（Web Speech API，与实体历史同一套语音）
+  var _ideoText = '';
+  function speakIdeoText() {
+    if (!('speechSynthesis' in window)) { alert('当前浏览器不支持朗读'); return; }
+    stopIdeoSpeech();
+    if (!_ideoText) return;
+    var u = new SpeechSynthesisUtterance(_ideoText);
+    u.lang = 'zh-CN';
+    u.rate = 0.95;
+    u.onend = function() {
+      document.getElementById('ideoStop').classList.add('hidden');
+      document.getElementById('ideoRead').classList.remove('hidden');
+    };
+    document.getElementById('ideoStop').classList.remove('hidden');
+    document.getElementById('ideoRead').classList.add('hidden');
+    speechSynthesis.speak(u);
+  }
+  function stopIdeoSpeech() {
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    document.getElementById('ideoStop').classList.add('hidden');
+    document.getElementById('ideoRead').classList.remove('hidden');
+  }
+  document.getElementById('ideoRead').onclick = speakIdeoText;
+  document.getElementById('ideoStop').onclick = stopIdeoSpeech;
+  // 关闭按钮：停止朗读并关闭（与实体历史关闭一致）
+  document.getElementById('ideoClose').onclick = () => {
+    stopIdeoSpeech();
+    document.getElementById('ideologyModal').classList.add('hidden');
+  };
+  // 点遮罩空白处关闭（与实体历史一致），关闭时停止朗读
+  const ideoModal = document.getElementById('ideologyModal');
+  ideoModal.addEventListener('click', e => {
+    if (e.target === ideoModal) {
+      stopIdeoSpeech();
+      ideoModal.classList.add('hidden');
+    }
+  });
+
+  document.getElementById('dBack').onclick = () => {
+    stopMusic();
+    if (_flagRaf) { cancelAnimationFrame(_flagRaf); _flagRaf = null; }
+    detail.classList.add('hidden');
+    if (directPresetId) {
+      // 从自定义场景点旗帜直达 → 返回自定义场景（同一标签页）
+      location.href = '/custom.html';
+      return;
+    }
+    listCard.classList.remove('hidden');
+  };
+  // ================================================================
+  //  实体历史：显示背景文本 + 朗读（Web Speech API 系统语音）
+  // ================================================================
+  var HISTORY_TEXT = '经过几个世纪的持续斗争、战争与动荡之后，人类终于团结在一起，建立了七大陆联合联邦（UFSC）。' +
+      '决定让联邦的每个成员都提供武装力量，组建一个统一的军事单位，以维护地球安全并解决可能出现的冲突。' +
+      '从此，任何单个团体都无法再使用武力来实现自己的目的了。\n\n' +
+      '在短短几年内，联邦建立了一个名为“超脑”的全球防御网络。实际上，它是一个超级智能的巨型计算机——' +
+      '由地球上数百位最杰出的科学家共同研发而成，具有独一无二的特性。该网络由智能软件操控，' +
+      '由分布在世界各地的 22 个军事基地组成，这些基地都位于人口稀少的地方，以便在发生冲突时能够迅速采取行动。' +
+      '从那时起，再也没有任何机械装置可以由人类直接控制了。只有每个联邦代表才能批准激活“超脑”系统。\n\n' +
+      '然而，全球社会也肩负着沉重的负担。那些陷入精神空虚的人们寻求着能够带来救赎的组织作为庇护所。' +
+      '其中最具有影响力的是 Beho-Sunns 教派。该教派富有魅力的领袖们凭借个人的魅力与口才，吸引了越来越多的人加入。' +
+      '他们的追随者涵盖了各个社会阶层：工人、科学家、律师，甚至是精英政治家。\n\n' +
+      '而这一切的背后，都隐藏着一种邪恶的计划——掌控“超意识”。Beho-Sunns 的信徒们并不知道，' +
+      '在他们的冥想时刻，该教派会从信徒的脑海中收集各种信息。经过多年的努力，Beho-Sunns 终于掌握了' +
+      '关于“超意识”运作机制的大量知识，并成功破解了控制“超意识”的软件。\n\n' +
+      '碰巧，贝霍-桑恩的领导人试图攻击“超意识”，但由于受到了复杂的防火墙保护，他们的计划失败了。' +
+      '这一失败带来了严重的后果：全球防御系统陷入了混乱，开始失灵。贝霍-桑恩的成员迅速从失败中恢复过来，' +
+      '并开始占领那些毫无防御能力的军事基地。\n\n' +
+      '他们的行为必须被制止！为此，UFSC 宣布进入战争状态。';
+  var historyOverlay = document.getElementById('historyOverlay');
+  var historyText = document.getElementById('historyText');
+  var historyReadBtn = document.getElementById('historyRead');
+  var historyStopBtn = document.getElementById('historyStop');
+  var _ttsSpeaking = false;
+
+  function openHistory() {
+    historyText.textContent = HISTORY_TEXT;
+    historyOverlay.classList.remove('hidden');
+  }
+  function closeHistory() {
+    stopHistorySpeech();
+    historyOverlay.classList.add('hidden');
+  }
+  // 朗读：Web Speech API（系统语音）；接入本地 TTS（如 Piper：免费/商用/MIT）后替换 speakText 实现即可
+  function speakText(text) {
+    if (!('speechSynthesis' in window)) { alert('当前浏览器不支持朗读'); return; }
+    stopHistorySpeech();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN';
+    u.rate = 0.95;
+    u.onend = function() { _ttsSpeaking = false; historyStopBtn.classList.add('hidden'); historyReadBtn.classList.remove('hidden'); };
+    _ttsSpeaking = true;
+    historyStopBtn.classList.remove('hidden');
+    historyReadBtn.classList.add('hidden');
+    speechSynthesis.speak(u);
+  }
+  function stopHistorySpeech() {
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    _ttsSpeaking = false;
+    historyStopBtn.classList.add('hidden');
+    historyReadBtn.classList.remove('hidden');
+  }
+
+  document.getElementById('dHistory').onclick = openHistory;
+  historyReadBtn.onclick = () => speakText(HISTORY_TEXT);
+  historyStopBtn.onclick = stopHistorySpeech;
+  document.getElementById('historyClose').onclick = closeHistory;
+  historyOverlay.addEventListener('click', e => { if (e.target === historyOverlay) closeHistory(); });
+
+  // 作为起始：点击后保留在当前页，按钮文字变为"已作为起始"（只改文本，不改 UI 边框/字号）
+  const dSelectBtn = document.getElementById('dSelect');
+  dSelectBtn.onclick = () => {
+    if (!activePreset) return;
+    if (dSelectBtn.textContent === '已作为起始') {
+      // 已选择 → 再点取消
+      dSelectBtn.textContent = '作为起始';
+      return;
+    }
+    try { localStorage.setItem('tl_preset_nation', activePreset.name); } catch (e) {}
+    dSelectBtn.textContent = '已作为起始';
+  };
+  document.getElementById('backLink').onclick = () => { location.href = '/'; };
+
+  load();
+</script>
+<script>
+// 开发热更新：轮询 /api/fs 文件时间戳，保存 html/json 后自动刷新（无需重启游戏）
+(function () {
+  var page = 'presets.html';
+  var last = 0;
+  function tick() {
+    fetch('/api/fs?file=' + page + '&_=' + Date.now())
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) {
+          if (last && j.mtime !== last) {
+            var ae = document.activeElement;
+            var typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+            if (typing) { setTimeout(tick, 1200); return; } // 输入中：等输入完再刷
+            location.reload(); return;
+          }
+          last = j.mtime;
+        }
+        setTimeout(tick, 1200);
+      })
+      .catch(function () { setTimeout(tick, 3000); });
+  }
+  setTimeout(tick, 1500);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang='zh'>
+<head>
+<meta charset='UTF-8'>
+<title>自定义场景</title>
+<style>
+  /* ===== 黑白扁平风格（与主菜单一致） ===== */
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; }
+  body {
+    font-family:'Microsoft YaHei',sans-serif;
+    background:#070b14;
+    color:#ffffff;
+    min-height:100vh;
+    overflow:hidden;
+  }
+
+  /* ===== 左右分栏：左 = 政治实体旗帜面板；右 = 配置表单 ===== */
+  #layout {
+    display:flex;
+    width:100vw;
+    height:100vh;
+  }
+
+  /* ---- 左侧：政治实体列表（旗帜即实体，点击直达预设国详情） ---- */
+  #side {
+    width:280px;
+    flex:0 0 280px;
+    border-right:1px solid rgba(255,255,255,0.12);
+    display:flex;
+    flex-direction:column;
+    padding:36px 22px 24px;
+    overflow:hidden;
+  }
+  .side-title {
+    font-size:20px;
+    font-weight:300;
+    letter-spacing:4px;
+    color:#ffffff;
+  }
+  .side-sub {
+    font-size:12px;
+    font-weight:300;
+    color:rgba(255,255,255,0.45);
+    margin-top:6px;
+    margin-bottom:24px;
+    letter-spacing:1px;
+  }
+  #entities {
+    flex:1;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    padding-right:6px;
+  }
+  #entities::-webkit-scrollbar { width:3px; }
+  #entities::-webkit-scrollbar-track { background:rgba(255,255,255,0.03); }
+  #entities::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.25); }
+
+  .entity {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    background:transparent;
+    border:none;
+    border-bottom:1px solid rgba(255,255,255,0.08);
+    color:#ffffff;
+    font-family:inherit;
+    text-align:left;
+    padding:10px 8px;
+    cursor:pointer;
+    transition:border-color 0.2s, padding-left 0.2s, background 0.2s;
+  }
+  .entity:hover {
+    border-bottom:1px solid #ffffff;
+    padding-left:14px;
+    background:rgba(255,255,255,0.04);
+  }
+  .entity .eflag {
+    width:44px;
+    height:30px;
+    flex:0 0 44px;
+    object-fit:cover;
+    border:1px solid rgba(255,255,255,0.15);
+    background:rgba(255,255,255,0.04);
+  }
+  .entity .ename {
+    flex:1;
+    font-size:15px;
+    font-weight:300;
+    letter-spacing:1px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .entity .earrow {
+    color:rgba(255,255,255,0.35);
+    font-size:14px;
+    transition:transform 0.2s, color 0.2s;
+  }
+  .entity:hover .earrow {
+    transform:translateX(3px);
+    color:#ffffff;
+  }
+  #entities .none {
+    color:#ff7a6a;
+    font-size:13px;
+    padding:8px 4px;
+  }
+
+  /* ---- 右侧：配置表单 ---- */
+  #main {
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  #card {
+    width:420px;
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+  }
+  .page-title { font-size:28px; font-weight:300; letter-spacing:3px; }
+  .page-sub { font-size:13px; font-weight:300; color:rgba(255,255,255,0.5); margin-top:-12px; letter-spacing:1px; }
+  .field label {
+    display:block; font-size:13px; font-weight:300;
+    color:rgba(255,255,255,0.6); margin-bottom:8px; letter-spacing:1px;
+  }
+  .field input[type=text], .field input[type=number] {
+    width:100%; background:transparent; border:none;
+    border-bottom:1px solid rgba(255,255,255,0.4);
+    color:#ffffff; padding:8px 2px; font-size:16px; font-family:inherit;
+    letter-spacing:1px;
+  }
+  .field input:focus { outline:none; border-bottom-color:#ffffff; }
+  .row { display:flex; gap:20px; }
+  .row .field { flex:1; }
+  #sizeVal { color:#ffffff; }
+  input[type=range] { width:100%; accent-color:#ffffff; margin-top:10px; background:transparent; }
+  .btn {
+    background:transparent; border:none; color:#ffffff;
+    font-size:17px; font-weight:300; font-family:inherit;
+    text-align:left; padding:10px 4px; cursor:pointer;
+    letter-spacing:2px; width:100%;
+    border-bottom:1px solid rgba(255,255,255,0.25);
+    transition:border-color 0.2s, padding-left 0.2s;
+  }
+  .btn:hover { border-bottom-color:#ffffff; padding-left:10px; }
+  .btn.sub { border-bottom:none; font-size:13px; color:rgba(255,255,255,0.5); margin-top:2px; }
+  .btn.sub:hover { color:#ffffff; padding-left:10px; }
+  #msg { font-size:13px; min-height:18px; letter-spacing:1px; }
+  #msg.ok { color:#ffffff; }
+  #msg.err { color:#ff7a6a; }
+  #msg.info { color:rgba(255,255,255,0.5); }
+
+  @media (max-width: 760px) {
+    #side { flex:0 0 190px; width:190px; padding:24px 14px 18px; }
+    .side-title { font-size:16px; }
+    .entity .eflag { width:34px; height:23px; flex-basis:34px; }
+    .entity .ename { font-size:13px; }
+    #card { width:90%; }
+  }
+</style>
+<!-- 单例控制：游戏性页面同一时刻只允许一个存活（HTML 工具页不引入，可独立多开） -->
+<script src='/single.js'></script>
+</head>
+<body>
+<div id='layout'>
+  <!-- 左侧：可供选择的政治实体（一个旗帜 = 一个实体，点击直达预设国详情页） -->
+  <aside id='side'>
+    <div class='side-title'>政治实体</div>
+    <div class='side-sub'>点击旗帜进入预设国</div>
+    <div id='entities'></div>
+  </aside>
+
+  <!-- 右侧：自定义场景配置 -->
+  <div id='main'>
+    <div id='card'>
+      <div class='page-title'>自定义场景</div>
+      <div class='page-sub'>配置后直接进入游戏</div>
+
+      <div class='field'>
+        <label>国家名称</label>
+        <input type='text' id='nation' maxlength='20' placeholder='输入你的国名…' value='华夏联邦'>
+      </div>
+      <div class='row'>
+        <div class='field'>
+          <label>初始年份</label>
+          <input type='number' id='year' value='2000' min='1' step='1'>
+        </div>
+        <div class='field'>
+          <label>星系大小：<span id='sizeVal'>3</span> 圈</label>
+          <input type='range' id='rings' min='1' max='182' value='3'>
+        </div>
+      </div>
+
+      <button class='btn' id='go'>进入游戏</button>
+      <div id='msg' class='info'></div>
+      <button class='btn sub' id='back'>← 返回主菜单</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ===== 左侧政治实体列表：旗帜即实体，点击同标签页直达预设国详情 =====
+  const entitiesBox = document.getElementById('entities');
+  fetch('/api/presets')
+    .then(r => r.json())
+    .then(list => {
+      if (!Array.isArray(list) || list.length === 0) {
+        const none = document.createElement('div');
+        none.className = 'none';
+        none.textContent = '暂无预设政治实体';
+        entitiesBox.appendChild(none);
+        return;
+      }
+      list.forEach(p => {
+        const b = document.createElement('button');
+        b.className = 'entity';
+        b.title = p.name + '（' + (p.scale || '') + '）';
+        const img = document.createElement('img');
+        img.className = 'eflag';
+        img.alt = p.name;
+        img.src = p.flag || '';
+        const name = document.createElement('span');
+        name.className = 'ename';
+        name.textContent = p.name;
+        const arrow = document.createElement('span');
+        arrow.className = 'earrow';
+        arrow.textContent = '›';
+        b.appendChild(img);
+        b.appendChild(name);
+        b.appendChild(arrow);
+        // 点击旗帜 → 同一标签页直接进入预设国详情页（无中间列表页）
+        b.onclick = () => { location.href = '/presets.html?preset=' + encodeURIComponent(p.id); };
+        entitiesBox.appendChild(b);
+      });
+    })
+    .catch(() => {
+      const none = document.createElement('div');
+      none.className = 'none';
+      none.textContent = '无法连接游戏（游戏未运行？）';
+      entitiesBox.appendChild(none);
+    });
+
+  const rings = document.getElementById('rings');
+  rings.oninput = () => { document.getElementById('sizeVal').textContent = rings.value; };
+
+  // 从 presets.html 返回时回填选中的国名
+  try {
+    const savedNation = localStorage.getItem('tl_preset_nation');
+    if (savedNation) {
+      document.getElementById('nation').value = savedNation;
+      document.getElementById('msg').textContent = '已选择 ' + savedNation;
+      document.getElementById('msg').className = 'ok';
+    }
+  } catch (e) {}
+
+  document.getElementById('back').onclick = () => { location.href = '/'; };
+
+  // ===== 进入游戏：提交启动参数 =====
+  document.getElementById('go').onclick = async () => {
+    const nation = encodeURIComponent(document.getElementById('nation').value.trim() || '未知文明');
+    const year = document.getElementById('year').value || '2000';
+    const r = rings.value;
+    const msg = document.getElementById('msg');
+    try {
+      const resp = await fetch('/api/start?rings=' + r + '&nation=' + nation + '&year=' + year);
+      const data = await resp.json();
+      if (data.ok) {
+        msg.className = 'ok'; msg.textContent = '✓ 已启动，请切换到游戏窗口';
+      } else {
+        msg.className = 'err'; msg.textContent = '启动失败：' + (data.msg || '未知错误');
+      }
+    } catch (e) {
+      msg.className = 'err'; msg.textContent = '无法连接游戏（游戏未运行？）';
+    }
+  };
+</script>
+<script>
+// 开发热更新
+(function () {
+  var page = 'custom.html';
+  var last = 0;
+  function tick() {
+    fetch('/api/fs?file=' + page + '&_=' + Date.now())
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) {
+          if (last && j.mtime !== last) {
+            var ae = document.activeElement;
+            var typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+            if (typing) { setTimeout(tick, 1200); return; }
+            location.reload(); return;
+          }
+          last = j.mtime;
+        }
+        setTimeout(tick, 1200);
+      })
+      .catch(function () { setTimeout(tick, 3000); });
+  }
+  setTimeout(tick, 1500);
+})();
+</script>
+</body>
+</html>

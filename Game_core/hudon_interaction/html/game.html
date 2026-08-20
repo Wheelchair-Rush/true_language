@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang='zh'>
+<head>
+<meta charset='UTF-8'>
+<title>TrueLanguage 游戏面板</title>
+<style>
+  /* ===== 黑白扁平风格 ===== */
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; }
+  body {
+    font-family:'Microsoft YaHei',sans-serif;
+    background:#070b14; color:#ffffff;
+    display:flex; align-items:center; justify-content:center;
+    min-height:100vh; overflow:hidden;
+  }
+  #panel { width:480px; text-align:center; display:flex; flex-direction:column; gap:14px; }
+  #nationTitle { font-size:20px; font-weight:300; letter-spacing:2px; }
+  #sceneInfo { font-size:13px; font-weight:300; color:rgba(255,255,255,0.5); letter-spacing:1px; }
+  #calDisplay {
+    font-size:44px; font-weight:300; letter-spacing:2px;
+    font-family:Consolas,monospace;
+    margin:14px 0 4px;
+  }
+  #speedDisplay { font-size:14px; font-weight:300; color:rgba(255,255,255,0.6); letter-spacing:1px; }
+  #speedBtns { display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .tbtn {
+    background:transparent; border:1px solid rgba(255,255,255,0.35);
+    color:#ffffff; padding:8px 14px; font-size:13px; font-weight:300;
+    font-family:inherit; cursor:pointer; letter-spacing:1px;
+    transition:background 0.15s, border-color 0.15s;
+  }
+  .tbtn:hover { border-color:#ffffff; background:rgba(255,255,255,0.08); }
+  .tbtn.active { background:#ffffff; color:#000000; border-color:#ffffff; }
+  .tbtn.pauseBtn { border-color:rgba(255,255,255,0.6); }
+  .tbtn.pauseBtn.active { background:#ffffff; color:#000; border-color:#fff; }
+  .lnk {
+    background:transparent; border:none; color:rgba(255,255,255,0.5);
+    font-size:13px; font-weight:300; font-family:inherit;
+    cursor:pointer; letter-spacing:1px; padding:8px 4px;
+    border-bottom:1px solid transparent;
+  }
+  .lnk:hover { color:#ffffff; border-bottom-color:#ffffff; }
+  #connBadge { font-size:12px; color:rgba(255,255,255,0.3); letter-spacing:1px; }
+
+  /* ===== 游戏关闭横幅 ===== */
+  #offlineBar {
+    display:none; position:fixed; top:0; left:0; right:0;
+    background:#1a1a1a; color:#ffd0d0;
+    border-bottom:1px solid #ffffff;
+    text-align:center; padding:10px; font-size:14px; z-index:99;
+  }
+</style>
+<!-- 单例控制：游戏性页面同一时刻只允许一个存活（HTML 工具页不引入，可独立多开） -->
+<script src='/single.js'></script>
+</head>
+<body>
+<div id='offlineBar'>⚠ 游戏已关闭 —— 请重新启动游戏后刷新本页面</div>
+
+<div id='panel'>
+  <div id='nationTitle'>--</div>
+  <div id='sceneInfo'>--</div>
+  <div id='calDisplay'>--</div>
+  <div id='speedDisplay'>--</div>
+  <div id='speedBtns'></div>
+  <button class='tbtn pauseBtn' id='pauseBtn' style='align-self:center;min-width:110px;'>暂停</button>
+  <button class='lnk' id='back'>← 返回主菜单</button>
+  <div id='connBadge'>以游戏主界面为核心，本窗口为同步控制台</div>
+</div>
+
+<script>
+  // ===== 速度档位（与游戏 TimeSpeed 名称一致） =====
+  const SPEEDS = [
+    ['OneTenthSecond', '0.1秒/秒'],
+    ['OneSecond', '1秒/秒'],
+    ['OneMinute', '1分/秒'],
+    ['TenMinutes', '10分/秒'],
+    ['HalfHour', '30分/秒'],
+    ['OneHour', '1时/秒'],
+    ['TwoHours', '2时/秒'],
+    ['SixHours', '6时/秒'],
+    ['TwelveHours', '12时/秒'],
+    ['OneDay', '1天/秒'],
+    ['ThreeDays', '3天/秒'],
+    ['OneWeek', '1周/秒'],
+    ['OneMonth', '1月/秒'],
+    ['QuarterYearPerSecond', '1季/秒'],
+    ['HalfYearPerSecond', '半年/秒'],
+    ['OneYearPerSecond', '1年/秒']
+  ];
+
+  const calDisplay = document.getElementById('calDisplay');
+  const speedDisplay = document.getElementById('speedDisplay');
+  const nationTitle = document.getElementById('nationTitle');
+  const sceneInfo = document.getElementById('sceneInfo');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const speedBtns = document.getElementById('speedBtns');
+
+  document.getElementById('back').onclick = () => { location.href = '/'; };
+
+  // ===== 构建速度档位按钮 =====
+  SPEEDS.forEach(([key, label]) => {
+    const b = document.createElement('button');
+    b.className = 'tbtn';
+    b.textContent = label;
+    b.dataset.speed = key;
+    b.onclick = () => setSpeed(key);
+    speedBtns.appendChild(b);
+  });
+
+  async function setSpeed(key) {
+    try { await fetch('/api/time', { method:'POST', headers:{'Content-Type':'application/json'},
+                                    body: JSON.stringify({ speed: key }) }); }
+    catch (e) {}
+  }
+
+  pauseBtn.onclick = async () => {
+    try { await fetch('/api/time', { method:'POST', headers:{'Content-Type':'application/json'},
+                                    body: JSON.stringify({ paused: true }) }); }
+    catch (e) {}
+  };
+
+  // ===== 轮询：游戏状态 + 时间 =====
+  const offlineBar = document.getElementById('offlineBar');
+  let failCount = 0;
+  let autoCloseTimer = null;
+
+  function tryAutoClosePage() {
+    if (autoCloseTimer) return;
+    offlineBar.textContent = '⚠ 游戏已关闭 —— 本页即将自动关闭…';
+    autoCloseTimer = setTimeout(() => {
+      window.close();
+      setTimeout(() => {
+        offlineBar.textContent = '⚠ 游戏已关闭 —— 浏览器阻止了自动关闭，请手动关闭本页';
+      }, 2000);
+    }, 2500);
+  }
+
+  async function poll() {
+    try {
+      const st = await (await fetch('/api/state')).json();
+      failCount = 0;
+      if (autoCloseTimer) { clearTimeout(autoCloseTimer); autoCloseTimer = null; }
+      offlineBar.style.display = 'none';
+      offlineBar.textContent = '⚠ 游戏已关闭 —— 请重新启动游戏后刷新本页面';
+
+      if (st.inGame) {
+        nationTitle.textContent = '国家：' + (st.nation || '未知文明');
+        sceneInfo.textContent = '场景：' + (st.scene || '');
+      } else {
+        nationTitle.textContent = '未进入游戏';
+        sceneInfo.textContent = '';
+      }
+
+      const t = await (await fetch('/api/time')).json();
+      if (t.calendar) calDisplay.textContent = t.calendar;
+      if (t.speedLabel) speedDisplay.textContent = '流速：' + t.speedLabel;
+      speedBtns.querySelectorAll('.tbtn').forEach(b => {
+        b.classList.toggle('active', b.dataset.speed === t.speed);
+      });
+      pauseBtn.classList.toggle('active', !!t.paused);
+      pauseBtn.textContent = t.paused ? '继续' : '暂停';
+    } catch (e) {
+      failCount++;
+      if (failCount >= 2) offlineBar.style.display = 'block';
+      if (failCount >= 8) tryAutoClosePage();
+    }
+  }
+
+  setInterval(() => { fetch('/api/ping').catch(() => {}); }, 2000);
+  setInterval(poll, 1000);
+  poll();
+</script>
+<script>
+// 开发热更新
+(function () {
+  var page = 'game.html';
+  var last = 0;
+  function tick() {
+    fetch('/api/fs?file=' + page + '&_=' + Date.now())
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) {
+          if (last && j.mtime !== last) { location.reload(); return; }
+          last = j.mtime;
+        }
+        setTimeout(tick, 1200);
+      })
+      .catch(function () { setTimeout(tick, 3000); });
+  }
+  setTimeout(tick, 1500);
+})();
+</script>
+</body>
+</html>

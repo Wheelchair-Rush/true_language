@@ -1,4 +1,4 @@
-﻿// chuangjian 创建子菜单
+// chuangjian 创建子菜单
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -40,7 +40,7 @@ namespace TrueLanguage.Menu
         private Action<int, string, int> _onContinue;
 
         // 星系大小（右侧滚轮调节，1-182 圈）
-        private int _mapSizeRings = 10;
+        private int _mapSizeRings = 3;
         // 历法初始年份（中间键盘输入，默认 2000，上限 int.MaxValue）
         private int _calendarStartYear = 2000;
         // 年份输入文本缓冲（用于显示与编辑）

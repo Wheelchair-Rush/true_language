@@ -21,3 +21,7 @@ obj/
 # NuGet
 *.nupkg
 *.snupkg
+
+# 敏感配置（含 API Key，禁止上传）
+llm_config.json
+LLM/

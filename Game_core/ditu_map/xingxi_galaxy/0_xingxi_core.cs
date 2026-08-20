@@ -1,4 +1,4 @@
-﻿// xingxi 星系核心代码（六边形数据/网格/颜色）
+// xingxi 星系核心代码（六边形数据/网格/颜色）
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -312,7 +312,7 @@ namespace TrueLanguage.Map.Data
             { CelestialBodyType.Pulsar, new Color(255, 140, 255) },
             { CelestialBodyType.StrangeStar, new Color(160, 255, 160) },
             { CelestialBodyType.BlackHoleOrange, new Color(255, 150, 60) },
-            { CelestialBodyType.BlackHoleWhite, new Color(210, 210, 255) },
+            { CelestialBodyType.BlackHoleWhite, new Color(20, 20, 30) },   // 事件视界应为深色，避免白色球盖住吸积盘
             { CelestialBodyType.Earth, new Color(80, 150, 255) },
         };
 
@@ -330,7 +330,7 @@ namespace TrueLanguage.Map.Data
             { CelestialBodyType.Pulsar, "脉冲星" },
             { CelestialBodyType.StrangeStar, "奇异星" },
             { CelestialBodyType.BlackHoleOrange, "黑洞" },
-            { CelestialBodyType.BlackHoleWhite, "白洞" },
+            { CelestialBodyType.BlackHoleWhite, "黑洞(白)" },   // 也是黑洞，不是白洞
             { CelestialBodyType.Earth, "地球" },
         };
 
