@@ -28,6 +28,16 @@ namespace TrueLanguage.Map.Tiantixiton.Data
         /// </summary>
         public const bool UseTestScale = true;
         public static float SMToWorld(float sm) => UseTestScale ? sm : sm * M_TO_WORLD_REAL;
+
+        /// <summary>
+        /// 战术层缩放（战舰级交战尺度专用）：
+        /// 轨道尺度下 1 SM = 1 世界单位 = 3185.5 km，炮弹 1000 SM/s 会一帧飞过整个战场，
+        /// 肉眼不可见且无法命中。战术层把 SM 视觉缩放到"战场尺度"：
+        /// 飞船-敌舰距离约 53 世界单位，炮弹要在 2~4 秒内飞越（可见可追）→ 缩放取 1/40。
+        /// 仅用于炮弹速度/杀伤直径（战术交战），不影响轨道/天体尺度。
+        /// </summary>
+        public const float TacticalScale = 1f / 40f;
+        public static float SMToWorldTactical(float sm) => sm * TacticalScale;
     }
 
     /// <summary>
@@ -42,8 +52,10 @@ namespace TrueLanguage.Map.Tiantixiton.Data
         public float KillRadiusSM;   // 杀伤直径（SM）
         public bool IsLaser;         // 激光：直达 + 伤害衰减
 
-        public float SpeedWorld => UnitScale.SMToWorld(SpeedSM);   // 换算为世界单位/秒
-        public float AccelWorld => UnitScale.SMToWorld(AccelSM);   // 换算为世界单位/秒²
+        public float SpeedWorld => UnitScale.SMToWorldTactical(SpeedSM);   // 战术缩放（战场可见/可命中）
+        public float AccelWorld => UnitScale.SMToWorldTactical(AccelSM);   // 战术缩放
+        // 杀伤直径保持测试缩放（1 SM = 1 世界单位）：代表目标被击中的范围，
+        // 用战术缩放会缩到 0.005 世界单位 → 永远打不中
         public float KillRadiusWorld => UnitScale.SMToWorld(KillRadiusSM) / 2f;   // 直径→半径
     }
 
@@ -133,6 +145,54 @@ namespace TrueLanguage.Map.Tiantixiton.Data
             HeatCost = 2f,
             AngularAccuracyDeg = 0.0675f,
             Projectile = ChemGunProjectile,
+        };
+
+        // ===== 磁轨武器（README 设定：角精度更高）=====
+
+        /// <summary>磁轨近防炮抛射体（初速 2000 SM/s，伤害 2，杀伤直径 1 SM）</summary>
+        public static readonly ProjectileSpec RailPDProjectile = new ProjectileSpec
+        {
+            Name = "磁轨近防炮抛射体",
+            SpeedSM = 2000f,
+            AccelSM = 4000f,
+            Damage = 2f,
+            KillRadiusSM = 1f,
+            IsLaser = false,
+        };
+
+        /// <summary>磁轨近防炮（角精度 0.0675°，README 设定）</summary>
+        public static readonly WeaponSpec RailPD = new WeaponSpec
+        {
+            Name = "磁轨近防炮",
+            ReloadSeconds = 10f,
+            AmmoCost = 0.25f,
+            EnergyCost = 1f,
+            HeatCost = 1f,
+            AngularAccuracyDeg = 0.0675f,
+            Projectile = RailPDProjectile,
+        };
+
+        /// <summary>磁轨火炮抛射体（初速 4000 SM/s，杀伤直径 0.1 SM）</summary>
+        public static readonly ProjectileSpec RailGunProjectile = new ProjectileSpec
+        {
+            Name = "磁轨火炮抛射体",
+            SpeedSM = 4000f,
+            AccelSM = 8000f,
+            Damage = 1f,
+            KillRadiusSM = 0.1f,
+            IsLaser = false,
+        };
+
+        /// <summary>磁轨火炮（角精度 0.0337°，README 设定）</summary>
+        public static readonly WeaponSpec RailGun = new WeaponSpec
+        {
+            Name = "磁轨火炮",
+            ReloadSeconds = 60f,
+            AmmoCost = 1f,
+            EnergyCost = 2f,
+            HeatCost = 2f,
+            AngularAccuracyDeg = 0.0337f,
+            Projectile = RailGunProjectile,
         };
     }
 }

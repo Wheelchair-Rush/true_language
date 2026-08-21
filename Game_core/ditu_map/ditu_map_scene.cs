@@ -32,6 +32,7 @@ namespace TrueLanguage.Map
         private HexRenderer _hexRenderer;
         private CelestialRenderer _celestialRenderer;
         private TrueLanguage.Map.Tiantixiton.Effect.BlackHoleRenderer _blackHoleRenderer;   // 黑洞三吸积盘渲染（星系里的随机天体核心）
+        private StarfieldSkybox _skybox;   // 程序生成星空天空盒（恒星点 + 星座连线）
         private BasicEffect _effect;
         private RasterizerState _rasterState;
         private DepthStencilState _depthState;
@@ -367,8 +368,7 @@ namespace TrueLanguage.Map
         private void DrawModeButton(GraphicsDevice device)
         {
             var rect = _modeBtnRect;
-            bool hover = _modeBtnHovered;
-            Microsoft.Xna.Framework.Color bg = _isLinkMode ? (hover ? Microsoft.Xna.Framework.Color.Orange : new Microsoft.Xna.Framework.Color(120, 80, 20))
+            bool hover = _modeBtnHovered;            Microsoft.Xna.Framework.Color bg = _isLinkMode ? (hover ? Microsoft.Xna.Framework.Color.Orange : new Microsoft.Xna.Framework.Color(120, 80, 20))
                                    : (hover ? Microsoft.Xna.Framework.Color.Orange : Microsoft.Xna.Framework.Color.Black);
             Microsoft.Xna.Framework.Color fg = _isLinkMode ? (hover ? Microsoft.Xna.Framework.Color.Black : Microsoft.Xna.Framework.Color.Gold)
                                    : (hover ? Microsoft.Xna.Framework.Color.Black : Microsoft.Xna.Framework.Color.Orange);
@@ -429,6 +429,7 @@ namespace TrueLanguage.Map
             _hexRenderer.BuildFocusRing(device);
 
             _celestialRenderer.BuildSphereMesh(device);
+            _celestialRenderer.BuildTexturedSphere(device);   // 柏林噪声恒星表面纹理球
             _celestialRenderer.BuildSolarRing(device);
             _celestialRenderer.BuildGlowRing(device);
             _celestialRenderer.BuildCompactRing(device);
@@ -441,6 +442,10 @@ namespace TrueLanguage.Map
             _blackHoleRenderer.DiskInnerRatio = 0.4f;
             _blackHoleRenderer.EventHorizonRatio = 0.6f;
             _blackHoleRenderer.Build(device);
+
+            // 程序生成星空天空盒（恒星点 + 星座连线，无需贴图）
+            _skybox = new StarfieldSkybox();
+            _skybox.Build(device, 20260821);
 
             // 太阳系标注金环（预建，避免每帧创建 buffer）
             BuildGoldRing(device);
@@ -561,6 +566,13 @@ namespace TrueLanguage.Map
             _effect.View = _cameraController.ViewMatrix;
             _effect.Projection = _cameraController.ProjectionMatrix;
             _effect.World = Microsoft.Xna.Framework.Matrix.Identity;
+
+            // 程序生成星空天空盒（恒星点 + 星座连线；画在场景最底层）
+            if (_skybox != null)
+            {
+                Vector3 camPos = Microsoft.Xna.Framework.Matrix.Invert(_cameraController.ViewMatrix).Translation;
+                _skybox.Draw(device, _cameraController.ViewMatrix, _cameraController.ProjectionMatrix, camPos);
+            }
 
             // 绘制六边形网格（连线模式下取消，改为天体连线视图）
             if (!_isLinkMode)
@@ -751,6 +763,7 @@ namespace TrueLanguage.Map
             _hexRenderer?.Dispose();
             _celestialRenderer?.Dispose();
             _blackHoleRenderer?.Dispose();
+            _skybox?.Dispose();
             _effect?.Dispose();
             _spriteBatch?.Dispose();
             _pixelTexture?.Dispose();

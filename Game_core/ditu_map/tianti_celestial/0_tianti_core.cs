@@ -309,6 +309,7 @@ namespace TrueLanguage.Map.Tiantixiton
         private BlackHoleRenderer _blackHoleRenderer;      // 黑洞三吸积盘（主天体为黑洞时）
         private GoldbergPlanetRenderer _gazeRenderer;      // 多面体行星渲染器（凝视状态）
         private GoldbergPlanetRenderer _moonGazeRenderer;  // 多面体卫星渲染器（T=40，近距离显示地表网格）
+        private TrueLanguage.Map.Effects.StarfieldSkybox _skybox;          // 程序生成星空天空盒（恒星点 + 星座连线）
         private SpriteBatch _spriteBatch;
         private Texture2D _whiteTexture;
         private RasterizerState _rasterState;
@@ -328,13 +329,11 @@ namespace TrueLanguage.Map.Tiantixiton
         // ===== 战斗测试（敌我交战） =====
         private CombatSystem _combat;
         private readonly List<EnemyShip> _enemies = new List<EnemyShip>();   // 第二轨道敌舰（靶子）
-        private HitChanceTier _hitTier = HitChanceTier.Pct90;                // 命中率档位
         private int _targetIndex = 0;                                        // 当前瞄准的敌舰
         private bool _combatUIVisible = true;                                // 战斗 UI 开关（T 键）
-        private Rectangle[] _hitTierRects;                                   // 命中率档位按钮
         private Rectangle[] _weaponRects;                                    // 武器按钮（开火/停火）
         private Rectangle[] _enemyRects;                                     // 敌舰列表按钮
-        private Rectangle[] _weaponLockRects;                                // 命中率禁射开关按钮
+        private Rectangle[] _weaponLockRects;                                // 授权开火命中率开关按钮
         private bool _combatClickHandled;
         private bool _tKeyWasDown;   // 战斗 UI 开关键（T）去抖
         // 攻击模式：true=手动锁敌（点敌舰列表锁定目标）；false=自由射击（自动选最近活敌舰）
@@ -721,6 +720,10 @@ namespace TrueLanguage.Map.Tiantixiton
                 _blackHoleRenderer.Build(device);
             }
 
+            // 程序生成星空天空盒（恒星点 + 星座连线，无需贴图）
+            _skybox = new TrueLanguage.Map.Effects.StarfieldSkybox();
+            _skybox.Build(device, 20260821);
+
             // 凝视渲染器：Goldberg 多面体行星（点击行星后进入凝视状态使用）
             // 固定 T 频率：行星 148（面 219,042）、卫星 40（面 16,002）
             // 先 SetFrequency 再 LoadContent：避免先用默认 7 构建一份再重建 148（浪费 + 卡顿）
@@ -941,10 +944,12 @@ namespace TrueLanguage.Map.Tiantixiton
             if (_combat != null && !IsCivilianMap)
             {
                 float gameDt = _timeSystem.IsPaused ? 0f : GetTimeScaledDt(dt);
+                // 武器装填计时（游戏时间驱动：时间加速射速变快，暂停冻结）
+                _combat.UpdateReload(gameDt);
                 _combat.Update(gameDt,
                     idx => (idx >= 0 && idx < _enemies.Count) ? _enemies[idx].Position : Vector3.Zero,
                     idx => (idx >= 0 && idx < _enemies.Count) && _enemies[idx].Alive);
-                // 持续开火（开火状态的武器每帧发射；命中率禁射检查）
+                // 持续开火（开火状态 + 装填完成 + 命中率禁射检查）
                 UpdateWeaponFire(dt);
                 UpdateCombatUI();
             }
@@ -1180,8 +1185,8 @@ namespace TrueLanguage.Map.Tiantixiton
             int w = 220, h = 30, gap = 6;
             int centerX = viewport.Width / 2;
 
-            // 武器按钮：中下方横排（3 门武器并排，居中）
-            int weaponCount = 3;
+            // 武器按钮：中下方横排（5 门武器并排，居中）
+            int weaponCount = WeaponCount;
             int totalW = weaponCount * w + (weaponCount - 1) * gap;
             int wx = centerX - totalW / 2;
             int wy = viewport.Height - 130;   // 中下方
@@ -1189,18 +1194,12 @@ namespace TrueLanguage.Map.Tiantixiton
             for (int i = 0; i < weaponCount; i++)
                 _weaponRects[i] = new Rectangle(wx + i * (w + gap), wy, w, h);
 
-            // 命中率四档：武器按钮上方一行横排（等宽）
-            _hitTierRects = new Rectangle[4];
-            int hx = centerX - (4 * w + 3 * gap) / 2;
-            int hy = wy - h - gap - 8;
-            for (int i = 0; i < 4; i++)
-                _hitTierRects[i] = new Rectangle(hx + i * (w + gap), hy, w, h);
-
-            // 禁射开关：命中率行左侧（三个小按钮，对应三武器）
-            _weaponLockRects = new Rectangle[3];
-            int lockW = 70;
-            for (int i = 0; i < 3; i++)
-                _weaponLockRects[i] = new Rectangle(hx - lockW - 10, hy + i * (h + gap), lockW, h);
+            // 授权开火命中率开关：武器按钮上方一行（五按钮，对应五武器）
+            _weaponLockRects = new Rectangle[weaponCount];
+            int lockW = 120;
+            int ly = wy - h - gap - 8;
+            for (int i = 0; i < weaponCount; i++)
+                _weaponLockRects[i] = new Rectangle(wx + i * (w + gap), ly, w, h);
 
             // 敌舰列表：屏幕右侧下方（行星菜单左侧避开）——放右侧但偏下
             int ex = viewport.Width - 240;
@@ -1223,6 +1222,7 @@ namespace TrueLanguage.Map.Tiantixiton
             if (!_combatUIVisible || _combat == null || _ship == null) return;
             var ms = Mouse.GetState();
 
+            // 点击去抖：按下时处理一次，松开后复位（用"按下瞬间"而非"按住"）
             if (ms.LeftButton == ButtonState.Released)
                 _combatClickHandled = false;
 
@@ -1231,30 +1231,14 @@ namespace TrueLanguage.Map.Tiantixiton
                 _combatClickHandled = true;
                 var mousePos = new Microsoft.Xna.Framework.Point(ms.X, ms.Y);
 
-                // 禁射开关（三武器，点击切换命中率禁射）
+                // 授权开火命中率下拉（五武器）：点击循环切换档位（不限→90→50→20→10→1→不限）
                 if (_weaponLockRects != null)
                 {
                     for (int i = 0; i < _weaponLockRects.Length; i++)
                     {
                         if (_weaponLockRects[i].Contains(mousePos))
                         {
-                            _combat.WeaponHitRateLock[i] = !_combat.WeaponHitRateLock[i];
-                            _combat.AddLog($"武器{i + 1} 命中率禁射 {( _combat.WeaponHitRateLock[i] ? "开" : "关")}");
-                            return;
-                        }
-                    }
-                }
-
-                // 命中率档位
-                if (_hitTierRects != null)
-                {
-                    for (int i = 0; i < _hitTierRects.Length; i++)
-                    {
-                        if (_hitTierRects[i].Contains(mousePos))
-                        {
-                            _hitTier = (HitChanceTier)i;
-                            _combat._lastHitTier = _hitTier;
-                            _combat.AddLog($"命中率设为 {HitChance.Get(_hitTier):P0}");
+                            CycleAuthorizeFire(i);
                             return;
                         }
                     }
@@ -1306,7 +1290,7 @@ namespace TrueLanguage.Map.Tiantixiton
         private void UpdateWeaponFire(float dt)
         {
             if (_ship == null || _enemies.Count == 0 || _combat == null) return;
-            if (!_combatUIVisible) return;
+            // 开火与 UI 可见性解耦：WeaponFiring 状态独立，UI 隐藏时武器照常射击
 
             // 自由射击：自动选择最近的活敌舰（每 0.5 秒重新选）
             if (!_manualTargeting)
@@ -1333,11 +1317,109 @@ namespace TrueLanguage.Map.Tiantixiton
                 _combat.AddLog("锁定目标已毁 → 自由射击");
             }
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < WeaponCount; i++)
             {
-                if (!_combat.CanWeaponFire(i, _hitTier)) continue;   // 停火 或 命中率禁射
+                // 实时命中率（静对静 × 动对动）→ 低于阈值禁射
+                float hitRate = ComputeHitRate(i, _targetIndex);
+                if (!_combat.CanWeaponFire(i, hitRate)) continue;   // 停火 或 命中率禁射
+                // 装填检查：射速（ReloadSeconds）用游戏时间驱动，装填未完成不发射
+                if (!_combat.TryConsumeReload(i)) continue;
                 FireWeapon(i);
             }
+            // ===== 临时调试：每秒打印开火链路状态（定位"不发射"问题）=====
+            _dbgFireT -= dt;
+            if (_dbgFireT <= 0f)
+            {
+                _dbgFireT = 1f;
+                var status = new System.Text.StringBuilder();
+                status.Append($"目标{_targetIndex}(活:{(_targetIndex < _enemies.Count && _enemies[_targetIndex].Alive)}) ");
+                for (int i = 0; i < WeaponCount; i++)
+                    status.Append($"[{i}:{( _combat.WeaponFiring[i] ? "开" : "停")}装{_combat.WeaponReloadLeft[i]:F1}]");
+                System.Diagnostics.Debug.WriteLine("[Combat] " + status);
+            }
+        }
+
+        /// <summary>发射链路调试定时器</summary>
+        private float _dbgFireT;
+
+        /// <summary>武器规格表（索引 0-4：化学近防炮/激光近防器/化学火炮/磁轨近防炮/磁轨火炮）</summary>
+        private static WeaponSpec GetWeaponSpec(int index) => index switch
+        {
+            0 => WeaponLibrary.ChemPD,
+            1 => WeaponLibrary.LaserPD,
+            2 => WeaponLibrary.ChemGun,
+            3 => WeaponLibrary.RailPD,
+            _ => WeaponLibrary.RailGun,
+        };
+
+        /// <summary>武器显示名（与 GetWeaponSpec 对应）</summary>
+        private static string GetWeaponName(int index) => index switch
+        {
+            0 => "近防炮",
+            1 => "激光器",
+            2 => "火炮",
+            3 => "磁轨近防炮",
+            _ => "磁轨火炮",
+        };
+
+        /// <summary>武器数量</summary>
+        private const int WeaponCount = 5;
+
+        /// <summary>
+        /// 循环切换武器 i 的授权开火命中率档位（下拉列表：不限→90→50→20→10→1→不限）。
+        /// 档位 0（不限）时视为关闭授权开火。
+        /// </summary>
+        private void CycleAuthorizeFire(int weaponIndex)
+        {
+            var options = CombatSystem.AuthorizeFireOptionsPct;
+            int cur = _combat.WeaponAuthFireIdx[weaponIndex];
+            int next = (cur + 1) % options.Length;
+            _combat.WeaponAuthFireIdx[weaponIndex] = next;
+            // 档位 0 = 不限 → 关闭授权开火；其他档位启用
+            _combat.WeaponHitRateLock[weaponIndex] = options[next] > 0;
+            int pct = options[next];
+            _combat.AddLog($"武器{weaponIndex + 1} 授权开火: {(pct > 0 ? $"预计命中≥{pct}%" : "不限")}");
+        }
+
+        /// <summary>获取武器 i 当前授权开火的显示文本</summary>
+        private string GetAuthorizeFireLabel(int weaponIndex)
+        {
+            var options = CombatSystem.AuthorizeFireOptionsPct;
+            int idx = MathHelper.Clamp(_combat.WeaponAuthFireIdx[weaponIndex], 0, options.Length - 1);
+            int pct = options[idx];
+            return pct > 0 ? $"授权开火 ≥{pct}%" : "授权开火 不限";
+        }
+
+        /// <summary>
+        /// 实时命中率（军事逻辑）：武器 i 对敌舰 enemyIndex 的当前预计命中率。
+        /// 静对静（角精度散布 vs 杀伤圈）× 动对动（火控预测误差 vs 杀伤圈）。
+        /// 目标在轨道上匀速运动也有预测误差（轨道曲线 ≠ 直线外推）→ 不可能 100%。
+        /// </summary>
+        private float ComputeHitRate(int weaponIndex, int enemyIndex)
+        {
+            if (_ship == null || enemyIndex < 0 || enemyIndex >= _enemies.Count) return 0f;
+            var enemy = _enemies[enemyIndex];
+            if (!enemy.Alive) return 0f;
+            WeaponSpec weapon = GetWeaponSpec(weaponIndex);
+            float dist = Vector3.Distance(_ship.Position, enemy.Position);
+
+            // 目标杀伤半径（杀伤直径 / 2；1 SM = 1 世界单位测试缩放 → 0.5）
+            float killRadius = weapon.Projectile.KillRadiusWorld;   // 直径→半径
+
+            // 静对静命中率（散布圆 vs 杀伤圈）
+            float staticHit = FireControl.ComputeStaticHitChance(weapon.AngularAccuracyDeg, dist, killRadius);
+
+            // 动对动：目标轨道速度（线速度 = 角速度 × 半径）。
+            // AngularSpeedForRadius 返回 弧度/游戏小时，须换算成 世界单位/秒（÷3600），
+            // 与炮弹速度（世界单位/秒）同单位，否则目标速度被低估 3600 倍 → 命中率虚高。
+            float targetSpeed = 0f;
+            if (enemy.OrbitRadius > 0f)
+                targetSpeed = MathF.Abs(ShipOrbit.AngularSpeedForRadius(enemy.OrbitRadius)) * enemy.OrbitRadius / 3600f;
+
+            // 炮弹速度（世界单位/秒）：激光视为巨大 → 飞行时间≈0 → 动对动修正≈1
+            float projSpeed = weapon.Projectile.IsLaser ? 1e9f : weapon.Projectile.SpeedWorld;
+
+            return FireControl.ComputeDynamicHitChance(staticHit, targetSpeed, dist, projSpeed, killRadius);
         }
 
         /// <summary>发射指定武器（0=化学能近防炮 1=激光近防器 2=化学能火炮）</summary>
@@ -1348,12 +1430,7 @@ namespace TrueLanguage.Map.Tiantixiton
             {
                 return;   // 目标无效：自由射击逻辑会自动换目标
             }
-            WeaponSpec weapon = weaponIndex switch
-            {
-                0 => WeaponLibrary.ChemPD,
-                1 => WeaponLibrary.LaserPD,
-                _ => WeaponLibrary.ChemGun,
-            };
+            WeaponSpec weapon = GetWeaponSpec(weaponIndex);
             // 舰船速度向量（用于炮弹速度加成）：伪物理轨道下 = 轨道切线方向 × 线速度
             // 线速度 = 角速度 × 半径；切线方向 = 相位角增加方向（顺/逆行由角速度符号决定）
             Vector3 shipVel = Vector3.Zero;
@@ -1367,8 +1444,20 @@ namespace TrueLanguage.Map.Tiantixiton
                 shipVel = tangent * linearSpeed;
             }
 
+            // 敌舰速度向量（动对动提前量）：轨道切线方向 × 线速度（弧度/游戏小时 → 世界单位/秒）
+            Vector3 targetVel = Vector3.Zero;
+            var enemy = _enemies[_targetIndex];
+            if (enemy.OrbitRadius > 0f)
+            {
+                var eBasis = OrbitBasis.FromNormal(enemy.OrbitNormal);
+                Vector3 tangent = -MathF.Sin(enemy.OrbitAngle) * eBasis.U + MathF.Cos(enemy.OrbitAngle) * eBasis.V;
+                float eSpeed = MathF.Abs(ShipOrbit.AngularSpeedForRadius(enemy.OrbitRadius)) * enemy.OrbitRadius / 3600f;
+                targetVel = tangent * eSpeed;
+            }
+
             _combat.Fire(weapon, _ship.Position, shipVel,
-                _enemies[_targetIndex].Position, _targetIndex, true, _hitTier);
+                enemy.Position, targetVel, _targetIndex, true);
+            System.Diagnostics.Debug.WriteLine($"[Combat] 武器{weaponIndex} 发射 目标{_targetIndex} 距离{Vector3.Distance(_ship.Position, enemy.Position):F1}");
         }
 
         /// <summary>
@@ -1409,6 +1498,13 @@ namespace TrueLanguage.Map.Tiantixiton
             _celestialRenderer.Effect.View = _interaction.ViewMatrix;
             _celestialRenderer.Effect.Projection = _interaction.ProjectionMatrix;
             _celestialRenderer.Effect.World = Matrix.Identity;
+
+            // 程序生成星空天空盒（恒星点 + 星座连线；画在场景最底层）
+            if (_skybox != null)
+            {
+                Vector3 camPos = Matrix.Invert(_interaction.ViewMatrix).Translation;
+                _skybox.Draw(device, _interaction.ViewMatrix, _interaction.ProjectionMatrix, camPos);
+            }
 
             // 10 SAU 网格铺地（间距 10 SAU = 40 世界单位）
             DrawGrid10SAU(device);
@@ -1464,6 +1560,21 @@ namespace TrueLanguage.Map.Tiantixiton
             // 收集所有线条顶点到复用数组，最后一次性 RenderLineList
             var lines = _batchLineVerts;
             int lineCount = 0;
+
+            // ===== 行星星座连线（把行星按轨道顺序连接，像星座图案） =====
+            // 视觉：极淡的蓝线，仅提供"星座感"轮廓，不喧宾夺主
+            if (_planets.Count >= 2)
+            {
+                var constellationColor = new Color(140, 170, 255, 40);
+                for (int i = 0; i < _planets.Count - 1; i++)
+                {
+                    lineCount = AddLine(lines, lineCount,
+                        _planets[i].Position, _planets[i + 1].Position, constellationColor);
+                }
+                // 首尾闭合（形成完整星座环）
+                lineCount = AddLine(lines, lineCount,
+                    _planets[_planets.Count - 1].Position, _planets[0].Position, constellationColor);
+            }
 
             // ===== 轨道带标注（地球 LEO/MEO/GEO/HEO + 月球轨道带，换算自真实 km） =====
             // 换算公式：1 世界单位 = 地球半径 6371 km / 4 → 轨道半径(世界单位) = 距地心km × 4 / 6371
@@ -1574,8 +1685,8 @@ namespace TrueLanguage.Map.Tiantixiton
                     }
                     else
                     {
-                        // 实体炮弹：按杀伤半径绘制（缩小显示，相对新船体 2 长）
-                        float drawR = Math.Max(0.08f, Math.Min(proj.KillRadius, 0.15f));
+                        // 实体炮弹：放大绘制（战场尺度下清晰可见；杀伤判定用真实 KillRadius）
+                        float drawR = 1.2f;
                         _celestialRenderer.DrawSphere(device, proj.Position, drawR, new Color(255, 220, 120));
                     }
                 }
@@ -1924,16 +2035,34 @@ namespace TrueLanguage.Map.Tiantixiton
             Color mainColor = GetMainBodyColor();
             Vector3 pos = Vector3.Zero;
 
-            // 恒星光晕
+            // 恒星光晕（更真实：加法混合发光 + 亮内核 + 星芒，不画实心白球）
             if (IsStar(_mainBodyType))
             {
                 float glowScale = IsGiant(_mainBodyType) ? 1.5f : 1f;
+                Color glowColor = GetGlowColor();
+                // 外层光晕：加法混合（真正的发光感，不是实心球）
+                device.BlendState = BlendState.Additive;
                 for (int i = 3; i >= 1; i--)
                 {
                     float glowR = radius * (1f + i * 0.5f) * glowScale;
-                    Color glowColor = GetGlowColor();
-                    _celestialRenderer.DrawSphere(device, pos, glowR, new Color(glowColor, 30));
+                    _celestialRenderer.DrawSphere(device, pos, glowR, new Color(glowColor, 24));
                 }
+                // 中层紧贴光晕（更亮）
+                _celestialRenderer.DrawSphere(device, pos, radius * 1.15f * glowScale, new Color(glowColor, 55));
+                device.BlendState = BlendState.Opaque;
+                // 表面主体（主色，不透明）
+                _celestialRenderer.DrawSphere(device, pos, radius, mainColor);
+                // 亮内核（叠加，亮而不实——不是白球）
+                device.BlendState = BlendState.Additive;
+                _celestialRenderer.DrawSphere(device, pos, radius * 0.5f, new Color(255, 255, 240, 180));
+                device.BlendState = BlendState.Opaque;
+                // 星芒（十字亮线，恒星标志）
+                DrawStarCross(device, pos, radius * 1.8f, glowColor);
+            }
+            // 非恒星主体球体（黑洞不画：事件视界已由 BlackHoleRenderer 绘制）
+            else if (!IsBlackHole(_mainBodyType))
+            {
+                _celestialRenderer.DrawSphere(device, pos, radius, mainColor);
             }
 
             // 黑洞吸积盘（三吸积盘引力透镜效果）
@@ -1968,10 +2097,7 @@ namespace TrueLanguage.Map.Tiantixiton
                     _celestialRenderer.DrawSphere(device, pos, radius * (1f + i * 0.3f), new Color(230, 235, 255, 20));
             }
 
-            // 主天体球体（黑洞不画：事件视界已由 BlackHoleRenderer 绘制，且再画一个
-            // 大黑球会把三吸积盘完全盖住，导致"看不到黑洞效果"）
-            if (!IsBlackHole(_mainBodyType))
-                _celestialRenderer.DrawSphere(device, pos, radius, mainColor);
+            // 主天体球体已在恒星分支/非恒星分支绘制（黑洞不画：事件视界已由 BlackHoleRenderer 绘制）
         }
 
         private float GetMainBodyRadius()
@@ -1979,10 +2105,12 @@ namespace TrueLanguage.Map.Tiantixiton
             // 半径比例：恒星 100 SAU = 400 世界单位（1 SAU = 4 世界单位）
             if (IsGiant(_mainBodyType)) return 100f * CelestialConstants.SAU_TO_WORLD;
             if (IsBlackHole(_mainBodyType)) return 3f;   // 黑洞：事件视界极小（半径不按恒星比例，吸积盘才是主体）
+            // 中子星/脉冲星等致密星：大小与太阳一致（100 SAU）
+            // （用户设定：中子星、脉冲星大小和太阳一致）
             if (_mainBodyType == CelestialBodyType.NeutronStar ||
                 _mainBodyType == CelestialBodyType.Pulsar ||
                 _mainBodyType == CelestialBodyType.WhiteDwarf ||
-                _mainBodyType == CelestialBodyType.StrangeStar) return 0.5f * CelestialConstants.SAU_TO_WORLD;   // 致密星 0.5 SAU
+                _mainBodyType == CelestialBodyType.StrangeStar) return 100f * CelestialConstants.SAU_TO_WORLD;
             return 100f * CelestialConstants.SAU_TO_WORLD;   // 普通恒星同比例
         }
 
@@ -2095,6 +2223,34 @@ namespace TrueLanguage.Map.Tiantixiton
                     center + new Vector3(MathF.Cos(a2) * r, 0f, MathF.Sin(a2) * r), c);
             }
             RenderLineList(device, verts, segments);
+        }
+
+        /// <summary>
+        /// 恒星十字星芒（四向亮线，从中心向外放射，模拟星光衍射）。
+        /// 中心亮、末端淡，加法混合观感。
+        /// </summary>
+        private void DrawStarCross(GraphicsDevice device, Vector3 center, float halfLen, Color color)
+        {
+            // 四条射线（±X、±Z 平面内；+Y 方向也来一条 → 十字 + 竖线更立体）
+            var verts = new VertexPositionColor[12];
+            Color bright = new Color(color, 220);
+            Color fade = new Color(color, 20);
+            // X 轴双向
+            verts[0] = new VertexPositionColor(center + new Vector3(-halfLen, 0f, 0f), fade);
+            verts[1] = new VertexPositionColor(center, bright);
+            verts[2] = new VertexPositionColor(center, bright);
+            verts[3] = new VertexPositionColor(center + new Vector3(halfLen, 0f, 0f), fade);
+            // Z 轴双向
+            verts[4] = new VertexPositionColor(center + new Vector3(0f, 0f, -halfLen), fade);
+            verts[5] = new VertexPositionColor(center, bright);
+            verts[6] = new VertexPositionColor(center, bright);
+            verts[7] = new VertexPositionColor(center + new Vector3(0f, 0f, halfLen), fade);
+            // Y 轴双向（竖直）
+            verts[8] = new VertexPositionColor(center + new Vector3(0f, -halfLen, 0f), fade);
+            verts[9] = new VertexPositionColor(center, bright);
+            verts[10] = new VertexPositionColor(center, bright);
+            verts[11] = new VertexPositionColor(center + new Vector3(0f, halfLen, 0f), fade);
+            RenderLineList(device, verts, 6);
         }
 
         /// <summary>脉冲星射线</summary>
@@ -2242,34 +2398,28 @@ namespace TrueLanguage.Map.Tiantixiton
             string mode = _manualTargeting ? "手动锁敌" : "自由射击";
             DrawTextUI(device, $"⚔ 战斗 (T: 开关) | {mode}", viewport.Width / 2 - 140, viewport.Height - 175, Color.Orange);
 
-            // 命中率四档（武器按钮上方）
-            if (_hitTierRects != null)
-            {
-                for (int i = 0; i < _hitTierRects.Length; i++)
-                {
-                    bool selected = i == (int)_hitTier;
-                    DrawCombatButton(device, _hitTierRects[i], $"命中率 {HitChance.Labels[i]}", selected, false);
-                }
-            }
-
-            // 禁射开关（三武器，命中率行左侧竖排）
+            // 授权开火命中率下拉（五武器，武器按钮上方横排）
             if (_weaponLockRects != null)
             {
                 for (int i = 0; i < _weaponLockRects.Length; i++)
                 {
                     bool on = _combat.WeaponHitRateLock[i];
-                    DrawCombatButton(device, _weaponLockRects[i], $"禁射{i + 1}", on, false);
+                    string label = GetAuthorizeFireLabel(i);
+                    DrawCombatButton(device, _weaponLockRects[i], label, on, false);
                 }
             }
 
-            // 武器（3 门）——开火/停火状态
+            // 武器（5 门）——开火/停火状态 + 预计命中率
             if (_weaponRects != null)
             {
-                string[] weaponNames = { "近防炮", "激光器", "火炮" };
                 for (int i = 0; i < _weaponRects.Length; i++)
                 {
                     bool firing = _combat.WeaponFiring[i];
-                    string label = firing ? $"● {weaponNames[i]} (开火)" : $"○ {weaponNames[i]} (停火)";
+                    // 实时预计命中率（对当前锁定目标，火控计算）
+                    float hitRate = ComputeHitRate(i, _targetIndex);
+                    string label = firing
+                        ? $"● {GetWeaponName(i)} 预计命中 {hitRate * 100f:F0}%"
+                        : $"○ {GetWeaponName(i)} 预计命中 {hitRate * 100f:F0}%";
                     DrawCombatButton(device, _weaponRects[i], label, firing, false);
                 }
             }

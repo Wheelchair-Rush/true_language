@@ -6,7 +6,9 @@ using Microsoft.Xna.Framework;
 
 namespace TrueLanguage.Map.Tiantixiton.Data
 {
-    /// <summary>命中率档位</summary>
+    /// <summary>
+    /// 命中率档位（旧测试逻辑：四档人为概率，将被火控实时命中率取代）
+    /// </summary>
     public enum HitChanceTier
     {
         Pct90 = 0,
@@ -16,7 +18,7 @@ namespace TrueLanguage.Map.Tiantixiton.Data
     }
 
     /// <summary>
-    /// 命中率档位 → 实际概率
+    /// 命中率档位 → 实际概率（旧测试逻辑保留，火控命中率计算替代后不再使用）
     /// </summary>
     public static class HitChance
     {
@@ -27,11 +29,80 @@ namespace TrueLanguage.Map.Tiantixiton.Data
     }
 
     /// <summary>
+    /// 火控命中率计算（军事逻辑，非人为概率）：
+    /// 1. 静对静：双方不动（排队枪毙），武器角精度散布 vs 目标杀伤圈 → 基础命中率。
+    ///    散布圆半径 = tan(角精度) × 距离；目标杀伤圈半径 = 杀伤直径/2。
+    ///    散布圆完全在杀伤圈内 → 100%；散布圆超出杀伤圈 → 按面积比衰减。
+    /// 2. 动对动：目标在轨道上移动，炮弹飞行需时间 → 火控预测目标未来位置。
+    ///    预测误差随"飞行时间 × 目标速度"增大 → 命中率按 预测误差 vs 杀伤圈 衰减。
+    ///    即使目标匀速（轨道曲线 ≠ 火控直线预测）也有误差，所以不可能 100%。
+    /// </summary>
+    public static class FireControl
+    {
+        /// <summary>计算静对静命中率（0~1）</summary>
+        /// <param name="angularAccuracyDeg">武器角精度（度）</param>
+        /// <param name="distToTarget">目标距离（世界单位）</param>
+        /// <param name="killRadius">目标杀伤半径（世界单位，杀伤直径/2）</param>
+        public static float ComputeStaticHitChance(float angularAccuracyDeg, float distToTarget, float killRadius)
+        {
+            // 激光：无散布 → 直线必中（只要在射程内）
+            if (angularAccuracyDeg <= 0.0001f) return 1f;
+            if (distToTarget <= 0.001f || killRadius <= 0.001f) return 1f;
+
+            // 散布圆半径 = tan(角精度) × 距离 ≈ 角精度(rad) × 距离（小角近似）
+            float theta = angularAccuracyDeg * MathF.PI / 180f;
+            float spreadRadius = theta * distToTarget;
+
+            // 命中概率 = 杀伤圈面积 / 散布圆面积（均匀散布），封顶 99%——
+            // 散布是连续分布，总存在尾部偏差脱靶概率，不存在"散布小就一定中"
+            float areaRatio = (killRadius * killRadius) / (spreadRadius * spreadRadius);
+            return MathHelper.Clamp(areaRatio, 0f, 0.99f);
+        }
+
+        /// <summary>
+        /// 动对动命中率：静对静命中率 × 火控预测修正。
+        /// 火控预测目标未来位置，但轨道是曲线、火控用直线外推 → 有预测误差。
+        /// 预测误差 ≈ 目标速度 × 飞行时间（目标在炮弹飞行期间走出的弧长偏离弦长）。
+        /// 误差 vs 杀伤圈 → 命中率衰减；误差越大越难中。
+        /// </summary>
+        /// <param name="staticHit">静对静命中率</param>
+        /// <param name="targetSpeed">目标速度（世界单位/秒，轨道线速度）</param>
+        /// <param name="distToTarget">目标距离</param>
+        /// <param name="projectileSpeed">炮弹速度（世界单位/秒；激光 = 巨大值 → 飞行时间≈0 → 修正≈1）</param>
+        /// <param name="killRadius">目标杀伤半径</param>
+        public static float ComputeDynamicHitChance(float staticHit, float targetSpeed,
+            float distToTarget, float projectileSpeed, float killRadius)
+        {
+            // 飞行时间 = 距离 / 炮弹速度（激光视为光速 → 飞行时间≈0）
+            float flightTime = distToTarget / Math.Max(1f, projectileSpeed);
+            // 预测误差：目标在飞行时间内走出的弧线偏离直线预测的量（简化：速度×时间×轨道弯曲系数）
+            // 轨道弯曲系数：目标绕行弧度 ≈ 角速度×飞行时间，弧-弦差 ≈ 0.5×R×θ²
+            float predictedError = targetSpeed * flightTime * 0.35f;   // 经验系数：预测误差占比
+
+            // 误差 vs 杀伤圈：误差远超杀伤圈 → 命中率骤降；误差远小于杀伤圈 → 保持静对静
+            float errorFactor = killRadius / Math.Max(killRadius, predictedError);
+            errorFactor = MathHelper.Clamp(errorFactor, 0f, 1f);
+
+            return staticHit * errorFactor;
+        }
+
+        /// <summary>每次发射的实际弹道偏差角（弧度）：在 ±角精度内随机（军事散布）</summary>
+        public static float RollSpreadRad(float angularAccuracyDeg, Random rng)
+        {
+            if (angularAccuracyDeg <= 0.0001f) return 0f;
+            float theta = angularAccuracyDeg * MathF.PI / 180f;
+            // 均匀分布在 ±θ 内（可改正态分布，先均匀）
+            return (float)((rng.NextDouble() * 2.0 - 1.0) * theta);
+        }
+    }
+
+    /// <summary>
     /// 飞行中的炮弹（或激光束）
     /// </summary>
     public class Projectile
     {
         public Vector3 Position;
+        public Vector3 PrevPosition;     // 上一帧位置（命中判定用线段检测，防高速跳穿目标）
         public Vector3 Velocity;          // 世界单位/秒（含舰船速度加成）
         public Vector3 Accel;             // 世界单位/秒² 方向向量（炮弹持续加速，避免"子弹跑得比船慢"）
         public float Damage;
@@ -41,7 +112,7 @@ namespace TrueLanguage.Map.Tiantixiton.Data
         public int TargetShipIndex;       // 瞄准的目标索引（敌舰队列表）
         public float Age;                 // 飞行时间（秒）
         public bool WillHit;              // 发射时按命中率档位掷骰决定（命中=true/脱靶=false）
-        public const float MaxAge = 30f;  // 超时自毁（防无限飞）
+        public const float MaxAge = 5f;   // 超时自毁（炮弹 2~4 秒到达，5 秒足够）
 
         // 激光：持续照射（记录发射位置与目标位置用于绘制；多帧存在，持续结算）
         public Vector3 LaserOrigin;
@@ -64,13 +135,52 @@ namespace TrueLanguage.Map.Tiantixiton.Data
 
         // ===== 开火/停火状态（每武器独立）=====
         /// <summary>各武器是否在开火（true=开火中，false=停火）。默认全部停火。</summary>
-        public bool[] WeaponFiring = new bool[3];
+        public bool[] WeaponFiring = new bool[5];
 
-        /// <summary>各武器是否启用"命中率过低禁射"（默认关闭）</summary>
-        public bool[] WeaponHitRateLock = new bool[3];
+        /// <summary>
+        /// 授权开火命中率下拉档位（百分比）：不限 / 90% / 50% / 20% / 10% / 1%。
+        /// 玩家为每个武器选择"预计命中率低于此值时禁止开火"。
+        /// </summary>
+        public static readonly int[] AuthorizeFireOptionsPct = { 0, 90, 50, 20, 10, 1 };
 
-        /// <summary>各武器的命中率下限（低于此值禁射；仅 WeaponHitRateLock 启用时生效）</summary>
-        public float[] WeaponHitRateMin = new float[3] { 0.5f, 0.5f, 0.5f };
+        /// <summary>各武器当前选择的授权开火档位（索引到 AuthorizeFireOptionsPct）</summary>
+        public int[] WeaponAuthFireIdx = new int[5];
+
+        /// <summary>各武器是否启用授权开火（默认关闭 = 不限）</summary>
+        public bool[] WeaponHitRateLock = new bool[5];
+
+        /// <summary>各武器剩余装填时间（游戏小时，与 gameDt 同单位；≤0 = 可开火）</summary>
+        public float[] WeaponReloadLeft = new float[5];
+
+        /// <summary>
+        /// 各武器的射速（游戏小时/发，与 gameDt 同单位）。
+        /// 游戏时间体系：1x 流速 = 1 秒实时 = 1 游戏小时 → README 的射速"秒"数值直接复用
+        /// （近防炮 10s → 10 游戏小时 → 1x 下每 10 实时秒 1 发）。
+        /// 时间加速时 gameDt 变大 → 射速同步变快；低速档 gameDt 变小 → 射速变慢。
+        /// </summary>
+        public float[] WeaponReloadTime = new float[5]
+            { WeaponLibrary.ChemPD.ReloadSeconds, WeaponLibrary.LaserPD.ReloadSeconds,
+              WeaponLibrary.ChemGun.ReloadSeconds, WeaponLibrary.RailPD.ReloadSeconds,
+              WeaponLibrary.RailGun.ReloadSeconds };
+
+        /// <summary>
+        /// 每帧推进武器装填计时（游戏时间驱动：时间加速时射速同步变快，暂停时冻结）。
+        /// </summary>
+        public void UpdateReload(float gameDt)
+        {
+            for (int i = 0; i < WeaponReloadLeft.Length; i++)
+                if (WeaponReloadLeft[i] > 0f)
+                    WeaponReloadLeft[i] = Math.Max(0f, WeaponReloadLeft[i] - gameDt);
+        }
+
+        /// <summary>开火时扣除装填计时，返回是否允许本次开火</summary>
+        public bool TryConsumeReload(int index)
+        {
+            if (index < 0 || index >= WeaponReloadLeft.Length) return false;
+            if (WeaponReloadLeft[index] > 0f) return false;   // 还在装填
+            WeaponReloadLeft[index] = WeaponReloadTime[index]; // 开始装填
+            return true;
+        }
 
         /// <summary>开火/停火切换（武器索引 0=近防炮 1=激光 2=火炮；返回切换后的状态）</summary>
         public bool ToggleWeaponFiring(int index)
@@ -80,15 +190,21 @@ namespace TrueLanguage.Map.Tiantixiton.Data
             return WeaponFiring[index];
         }
 
-        /// <summary>检查武器是否允许开火（停火 / 命中率低于阈值禁射）</summary>
-        public bool CanWeaponFire(int index, HitChanceTier hitTier)
+        /// <summary>
+        /// 检查武器是否允许开火（停火 / 命中率低于阈值禁射）。
+        /// </summary>
+        /// <param name="index">武器索引</param>
+        /// <param name="currentHitRate">火控实时命中率（0~1，非人为概率）</param>
+        public bool CanWeaponFire(int index, float currentHitRate)
         {
             if (index < 0 || index >= WeaponFiring.Length) return false;
             if (!WeaponFiring[index]) return false;   // 默认停火
             if (WeaponHitRateLock[index])
             {
-                float p = HitChance.Get(hitTier);
-                if (p < WeaponHitRateMin[index]) return false;   // 命中率过低禁射
+                // 授权开火命中率：当前下拉档位（0 = 不限）
+                int idx = MathHelper.Clamp(WeaponAuthFireIdx[index], 0, AuthorizeFireOptionsPct.Length - 1);
+                float threshold = AuthorizeFireOptionsPct[idx] / 100f;
+                if (threshold > 0f && currentHitRate < threshold) return false;   // 预计命中率低于授权 → 禁射
             }
             return true;
         }
@@ -116,7 +232,7 @@ namespace TrueLanguage.Map.Tiantixiton.Data
         /// <param name="shipDamageBonus">舰船对伤害的加成（暂为1）</param>
         /// <returns>是否成功发射（弹药/能量充足）</returns>
         public bool Fire(WeaponSpec weapon, Vector3 shooterPos, Vector3 shooterVelocity,
-            Vector3 targetPos, int targetIndex, bool friendly, HitChanceTier hitTier, float shipDamageBonus = 1f)
+            Vector3 targetPos, Vector3 targetVelocity, int targetIndex, bool friendly, float shipDamageBonus = 1f)
         {
             // 弹药/能量无限（测试模式）：不做消耗检查，也不扣减。
             // 原逻辑：if (PlayerAmmo < weapon.AmmoCost && friendly) { AddLog("弹药不足"); return false; }
@@ -127,6 +243,7 @@ namespace TrueLanguage.Map.Tiantixiton.Data
             var proj = new Projectile
             {
                 Position = shooterPos,
+                PrevPosition = shooterPos,
                 Damage = weapon.Projectile.Damage * shipDamageBonus,
                 KillRadius = weapon.Projectile.KillRadiusWorld,
                 IsLaser = weapon.Projectile.IsLaser,
@@ -150,17 +267,45 @@ namespace TrueLanguage.Map.Tiantixiton.Data
             }
             else
             {
-                // 实体炮弹：方向 = 瞄准点 - 发射点，速度 = 舰船速度 + 弹速×方向，加速度持续
-                Vector3 dir = targetPos - shooterPos;
+                // 实体炮弹（军事散布逻辑）：
+                // 1) 火控提前量（动对动）：目标在轨道上移动，炮弹飞行需时间。
+                //    预测目标位置 = 目标当前位置 + 目标速度 × 飞行时间（迭代 2 次收敛）。
+                // 2) 散布（每次发射随机）：实际弹道在 ±角精度内随机偏转，距离越远散布圆越大。
+                Vector3 aimPos = targetPos;
+                for (int iter = 0; iter < 2; iter++)
+                {
+                    float aimDist = Vector3.Distance(shooterPos, aimPos);
+                    float flightTime = aimDist / Math.Max(1f, weapon.Projectile.SpeedWorld);
+                    aimPos = targetPos + targetVelocity * flightTime;
+                }
+
+                Vector3 dir = aimPos - shooterPos;
                 float dist = dir.Length();
                 if (dist < 0.01f) return false;
                 dir /= dist;
+
+                // 弹道散布：绕一个随机垂直轴旋转 ±角精度弧度
+                float spreadRad = FireControl.RollSpreadRad(weapon.AngularAccuracyDeg, _random);
+                if (MathF.Abs(spreadRad) > 0.000001f)
+                {
+                    // 随机旋转轴（垂直于发射方向）
+                    Vector3 rotAxis = Vector3.Cross(dir, Vector3.UnitY);
+                    if (rotAxis.LengthSquared() < 1e-6f) rotAxis = Vector3.Cross(dir, Vector3.UnitX);
+                    rotAxis = Vector3.Normalize(rotAxis);
+                    // 再绕 dir 随机转一圈，让散布在三维锥内均匀分布
+                    float rollAngle = (float)(_random.NextDouble() * MathHelper.TwoPi);
+                    Matrix rot1 = Matrix.CreateFromAxisAngle(rotAxis, spreadRad);
+                    Matrix rot2 = Matrix.CreateFromAxisAngle(dir, rollAngle);
+                    dir = Vector3.TransformNormal(dir, rot1 * rot2);
+                    dir = Vector3.Normalize(dir);
+                }
+
                 proj.Velocity = shooterVelocity + dir * weapon.Projectile.SpeedWorld;
                 proj.Accel = dir * weapon.Projectile.AccelWorld;   // 加速度沿发射方向（持续加速）
-                // 发射时按命中率档位掷骰：决定这发炮弹会不会命中
-                proj.WillHit = _random.NextDouble() < HitChance.Get(hitTier);
+                // 命中判定不再用发射时掷骰：由实际散布落点 vs 目标位置决定（见 Update）
+                proj.WillHit = true;
                 Projectiles.Add(proj);
-                AddLog($"{weapon.Name} 发射 → 目标{targetIndex + 1} (命中率{HitChance.Get(hitTier):P0})");
+                AddLog($"{weapon.Name} 发射 → 目标{targetIndex + 1} (散布±{weapon.AngularAccuracyDeg:F4}°)");
             }
             return true;
         }
@@ -199,12 +344,13 @@ namespace TrueLanguage.Map.Tiantixiton.Data
 
                 if (p.IsLaser)
                 {
-                    // 激光持续照射：存在 LaserDuration 内，逐帧结算伤害
+                    // 激光持续照射：存在 LaserDuration 内，逐帧结算伤害。
+                    // 命中判定：火控实时命中率（静对静，目标机动修正），非人为概率。
                     p.LaserDuration += dt;
-                    // 目标存活时持续造成伤害（命中率逐帧掷骰，与持续照射一致）
                     if (targetAlive != null && targetAlive(p.TargetShipIndex))
                     {
-                        if (_random.NextDouble() < HitChance.Get(_lastHitTier))
+                        float hitChance = FireControl.ComputeStaticHitChance(0f, 0f, 0f);   // 激光 100%
+                        if (_random.NextDouble() < hitChance)
                         {
                             ApplyDamageToTarget?.Invoke(p.TargetShipIndex, p.LaserDamageTick * dt);
                         }
@@ -218,28 +364,31 @@ namespace TrueLanguage.Map.Tiantixiton.Data
                 p.Velocity += p.Accel * dt;
                 p.Position += p.Velocity * dt;
 
-                // 命中检测：只有发射时判定为"会命中"的炮弹，到达目标附近才造成伤害
+                // 命中检测：线段检测（PrevPosition → Position）vs 目标位置（杀伤球）。
+                // 高速炮弹每帧位移可能大于杀伤直径（跳穿），必须检查线段与目标球的最短距离。
                 if (targetAlive != null && targetAlive(p.TargetShipIndex))
                 {
                     Vector3 tPos = getTargetPos(p.TargetShipIndex);
-                    if (Vector3.Distance(p.Position, tPos) < p.KillRadius)
+                    if (SegmentToPointDistance(p.PrevPosition, p.Position, tPos) < p.KillRadius)
                     {
-                        if (p.WillHit)
-                        {
-                            ApplyDamageToTarget?.Invoke(p.TargetShipIndex, p.Damage);
-                            AddLog($"炮弹命中目标{p.TargetShipIndex + 1}！伤害 {p.Damage:F1}");
-                        }
-                        else
-                        {
-                            AddLog("炮弹脱靶（飞过目标）");
-                        }
+                        ApplyDamageToTarget?.Invoke(p.TargetShipIndex, p.Damage);
+                        AddLog($"炮弹命中目标{p.TargetShipIndex + 1}！伤害 {p.Damage:F1}");
                         Projectiles.RemoveAt(i);
                     }
                 }
+                p.PrevPosition = p.Position;
             }
         }
 
-        /// <summary>最近一次开火使用的命中率档位（供激光逐帧结算用）</summary>
-        public HitChanceTier _lastHitTier = HitChanceTier.Pct90;
+        /// <summary>点到线段的最短距离（三维）</summary>
+        public static float SegmentToPointDistance(Vector3 a, Vector3 b, Vector3 p)
+        {
+            Vector3 ab = b - a;
+            float lenSq = ab.LengthSquared();
+            if (lenSq < 1e-9f) return Vector3.Distance(a, p);
+            float t = MathHelper.Clamp(Vector3.Dot(p - a, ab) / lenSq, 0f, 1f);
+            Vector3 closest = a + ab * t;
+            return Vector3.Distance(closest, p);
+        }
     }
 }

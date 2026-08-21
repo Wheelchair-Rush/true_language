@@ -196,6 +196,11 @@ namespace TrueLanguage.Map.Effects
         // 渲染资源
         private VertexBuffer _sphereVertexBuffer;
         private int _spherePrimitiveCount;
+        // 纹理球（柏林噪声恒星表面）：UV 球体 + 2 张噪声纹理（红黄/黄白）
+        private VertexBuffer _texturedSphereBuffer;
+        private int _texturedSpherePrimitiveCount;
+        private Texture2D _starTexRedYellow;
+        private Texture2D _starTexYellowWhite;
         private VertexBuffer _solarRingBuffer;
         private int _solarRingPrimitiveCount;
         private VertexBuffer _glowRingBuffer;
@@ -270,6 +275,96 @@ namespace TrueLanguage.Map.Effects
             _sphereVertexBuffer = new VertexBuffer(device, VertexPositionColor.VertexDeclaration, verts.Length, BufferUsage.None);
             _sphereVertexBuffer.SetData(verts);
             _spherePrimitiveCount = faces.Count / 3;
+        }
+
+        /// <summary>
+        /// 构建纹理球（UV 经纬球）——用于柏林噪声恒星表面渲染。
+        /// 同时生成两张恒星表面噪声纹理：红黄（太阳色）、黄白（高温星）。
+        /// </summary>
+        public void BuildTexturedSphere(GraphicsDevice device)
+        {
+            // ---- UV 经纬球（36 段 × 18 环）----
+            const int segs = 36, rings = 18;
+            var verts = new List<VertexPositionNormalTexture>();
+            var idx = new List<short>();
+            for (int r = 0; r <= rings; r++)
+            {
+                float phi = (float)r / rings * MathF.PI;
+                float v = (float)r / rings;
+                for (int s = 0; s <= segs; s++)
+                {
+                    float theta = (float)s / segs * MathF.PI * 2f;
+                    float u = (float)s / segs;
+                    float x = MathF.Sin(phi) * MathF.Cos(theta);
+                    float y = MathF.Cos(phi);
+                    float z = MathF.Sin(phi) * MathF.Sin(theta);
+                    var n = new Vector3(x, y, z);
+                    verts.Add(new VertexPositionNormalTexture(n, n, new Vector2(u, v)));
+                }
+            }
+            for (int r = 0; r < rings; r++)
+            {
+                for (int s = 0; s < segs; s++)
+                {
+                    int a = r * (segs + 1) + s;
+                    int b = a + segs + 1;
+                    idx.Add((short)a); idx.Add((short)b); idx.Add((short)(a + 1));
+                    idx.Add((short)(a + 1)); idx.Add((short)b); idx.Add((short)(b + 1));
+                }
+            }
+            var expanded = new VertexPositionNormalTexture[idx.Count];
+            for (int i = 0; i < idx.Count; i++)
+                expanded[i] = verts[idx[i]];
+            _texturedSphereBuffer = new VertexBuffer(device, VertexPositionNormalTexture.VertexDeclaration, expanded.Length, BufferUsage.None);
+            _texturedSphereBuffer.SetData(expanded);
+            _texturedSpherePrimitiveCount = expanded.Length / 3;
+
+            // ---- 柏林噪声恒星表面纹理 ----
+            _starTexRedYellow = TrueLanguage.General.PerlinNoise.GenerateStarTexture(device, 256, 0, 20260821);
+            _starTexYellowWhite = TrueLanguage.General.PerlinNoise.GenerateStarTexture(device, 256, 1, 20260822);
+        }
+
+        /// <summary>
+        /// 绘制柏林噪声纹理球（恒星表面）。
+        /// </summary>
+        public void DrawTexturedSphere3D(GraphicsDevice device, BasicEffect effect, Vector3 center, float radius,
+            Texture2D texture, bool additiveGlow = false)
+        {
+            if (_texturedSphereBuffer == null || texture == null) return;
+            // 保存状态（纹理球用 VertexPositionNormalTexture 管线）
+            var oldTex = effect.Texture;
+            var oldTexEnabled = effect.TextureEnabled;
+            var oldWorld = effect.World;
+            var oldVertexColor = effect.VertexColorEnabled;
+            var oldLighting = effect.LightingEnabled;
+            var oldDiffuse = effect.DiffuseColor;
+
+            // 纹理球管线：VertexPositionNormalTexture → 需要关闭顶点色、开启光照（提供法线）
+            effect.VertexColorEnabled = false;
+            effect.LightingEnabled = true;
+            effect.TextureEnabled = true;
+            effect.Texture = texture;
+            effect.DiffuseColor = Vector3.One;
+            effect.AmbientLightColor = Vector3.One;   // 全亮度（噪声纹理自带颜色）
+            effect.World = Microsoft.Xna.Framework.Matrix.CreateScale(radius) * Microsoft.Xna.Framework.Matrix.CreateTranslation(center);
+            if (additiveGlow)
+                device.BlendState = BlendState.Additive;
+            foreach (var pass in effect.CurrentTechnique.Passes)
+            {
+                pass.Apply();
+                device.SetVertexBuffer(_texturedSphereBuffer);
+                device.DrawPrimitives(PrimitiveType.TriangleList, 0, _texturedSpherePrimitiveCount);
+            }
+            if (additiveGlow)
+                device.BlendState = BlendState.Opaque;
+
+            // 恢复状态
+            effect.Texture = oldTex;
+            effect.TextureEnabled = oldTexEnabled;
+            effect.World = oldWorld;
+            effect.VertexColorEnabled = oldVertexColor;
+            effect.LightingEnabled = oldLighting;
+            effect.DiffuseColor = oldDiffuse;
         }
 
         /// <summary>
@@ -377,9 +472,12 @@ namespace TrueLanguage.Map.Effects
         public void DrawSphere3D(GraphicsDevice device, BasicEffect effect, Vector3 center, float radius, Color color)
         {
             if (_sphereVertexBuffer == null) return;
-            Matrix world = Matrix.CreateScale(radius) * Matrix.CreateTranslation(center);
-            effect.World = world;
+            // 显式状态：普通球用 VertexPositionColor 顶点 → 顶点色管线（关闭光照/纹理）
+            effect.VertexColorEnabled = true;
+            effect.LightingEnabled = false;
+            effect.TextureEnabled = false;
             effect.DiffuseColor = color.ToVector3();
+            effect.World = Matrix.CreateScale(radius) * Matrix.CreateTranslation(center);
             foreach (var pass in effect.CurrentTechnique.Passes)
             {
                 pass.Apply();
@@ -405,7 +503,7 @@ namespace TrueLanguage.Map.Effects
         }
 
         /// <summary>
-        /// 绘制所有天体（球体 + 光环）
+        /// 绘制所有天体（球体 + 光环 + 恒星光晕）
         /// </summary>
         public void DrawCelestialBodies3D(GraphicsDevice device, BasicEffect effect, Dictionary<(int, int), HexData> hexGrid)
         {
@@ -421,8 +519,24 @@ namespace TrueLanguage.Map.Effects
                     continue;
 
                 float radius = GetCelestialBodyRadius(type);
-                DrawSphere3D(device, effect, hex.Center, radius, color);
-                // （恒星轨道线已按设计去掉）
+
+                // 恒星/致密星：柏林噪声表面纹理（红黄/黄白配色）+ 加法光晕
+                if (type.IsStar() || type.IsCompactStar())
+                {
+                    // 配色：红/橙星 → 红黄纹理；黄/白/蓝星 → 黄白纹理
+                    Texture2D starTex = (type == CelestialBodyType.RedStar || type == CelestialBodyType.RedGiant ||
+                                         type == CelestialBodyType.BrownDwarf || type == CelestialBodyType.NeutronStar)
+                        ? _starTexRedYellow : _starTexYellowWhite;
+
+                    // 外层加法光晕（发光感）
+                    DrawTexturedSphere3D(device, effect, hex.Center, radius * 1.35f, starTex, additiveGlow: true);
+                    // 主体纹理球
+                    DrawTexturedSphere3D(device, effect, hex.Center, radius, starTex);
+                }
+                else
+                {
+                    DrawSphere3D(device, effect, hex.Center, radius, color);
+                }
             }
         }
 
@@ -450,6 +564,9 @@ namespace TrueLanguage.Map.Effects
         {
             if (_disposed) return;
             _sphereVertexBuffer?.Dispose();
+            _texturedSphereBuffer?.Dispose();
+            _starTexRedYellow?.Dispose();
+            _starTexYellowWhite?.Dispose();
             _solarRingBuffer?.Dispose();
             _glowRingBuffer?.Dispose();
             _compactRingBuffer?.Dispose();
